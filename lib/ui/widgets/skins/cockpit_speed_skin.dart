@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/hud_theme.dart';
@@ -46,10 +47,9 @@ class CockpitSpeedSkin extends StatelessWidget {
 
             final maxRByWidth = w - leftPadding - rightPadding;
             final maxRByHeight = h - topPadding - bottomPadding;
-            final radius = math.min(maxRByWidth, maxRByHeight).clamp(
-              120.0,
-              600.0,
-            );
+            final radius = math
+                .min(maxRByWidth, maxRByHeight)
+                .clamp(120.0, 600.0);
 
             // Center horizontally within available width
             final extraW = (w - (radius + leftPadding + rightPadding)).clamp(
@@ -78,19 +78,19 @@ class CockpitSpeedSkin extends StatelessWidget {
                     ),
                   ),
 
-                  // Digital Speed Readout nested inside the quadrant cavity
+                  // Digital Speed Readout anchored at bottom-right
                   Positioned(
-                    left: startX + radius * 0.28,
-                    top: topPadding + radius * 0.42,
+                    right: (w - center.dx + 4.0).clamp(12.0, w - 80.0),
+                    bottom: (h - center.dy + 4.0).clamp(12.0, h - 80.0),
                     child: Container(
                       padding: EdgeInsets.symmetric(
-                        horizontal: (radius * 0.07).clamp(14.0, 26.0),
-                        vertical: (radius * 0.035).clamp(8.0, 16.0),
+                        horizontal: (radius * 0.08).clamp(16.0, 28.0),
+                        vertical: (radius * 0.038).clamp(10.0, 18.0),
                       ),
                       decoration: BoxDecoration(
                         color: theme.isDarkMode
-                            ? const Color(0xFF0D0F14).withValues(alpha: 0.92)
-                            : Colors.white.withValues(alpha: 0.95),
+                            ? const Color(0xFF0D0F14).withValues(alpha: 0.94)
+                            : Colors.white.withValues(alpha: 0.96),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: speedColor.withValues(alpha: 0.45),
@@ -109,7 +109,7 @@ class CockpitSpeedSkin extends StatelessWidget {
                         ],
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           // Digital speed numeral
@@ -180,7 +180,8 @@ class CockpitSpeedometerPainter extends CustomPainter {
 
   // Strictly 90 degrees: from bottom-left (180° = π) clockwise to top-right (270° = 1.5π)
   static const double startAngle = math.pi; // 180° (Horizontal Left)
-  static const double totalSweep = math.pi / 2; // +90° Clockwise to 270° (Vertical Up)
+  static const double totalSweep =
+      math.pi / 2; // +90° Clockwise to 270° (Vertical Up)
 
   CockpitSpeedometerPainter({
     required this.currentSpeed,
@@ -264,24 +265,10 @@ class CockpitSpeedometerPainter extends CustomPainter {
     }
 
     // 4. Graduated Ticks & Numbers (adapting outward from widening bar)
-    _drawTicksAndLabels(
-      canvas,
-      center,
-      radius,
-      startWidth,
-      endWidth,
-      isDark,
-    );
+    _drawTicksAndLabels(canvas, center, radius, startWidth, endWidth, isDark);
 
     // 5. Clockwise Sweeping Needle Beam
-    _drawNeedle(
-      canvas,
-      center,
-      radius,
-      startWidth,
-      endWidth,
-      speedFraction,
-    );
+    _drawNeedle(canvas, center, radius, startWidth, endWidth, speedFraction);
   }
 
   Path _buildTaperedPath({
@@ -509,13 +496,15 @@ class CockpitSpeedometerPainter extends CustomPainter {
     final cosA = math.cos(currentAngle);
     final sinA = math.sin(currentAngle);
 
-    final startR = radius - halfW - 10;
     final endR = radius + halfW + 7;
+    // Half length extending inward from the speed marked bar (not touching the digital speed card)
+    final cardClusterR = (radius * 0.22).clamp(24.0, 58.0);
+    final startR = endR - ((endR - cardClusterR) * 0.3);
 
     final pStart = Offset(center.dx + startR * cosA, center.dy + startR * sinA);
     final pEnd = Offset(center.dx + endR * cosA, center.dy + endR * sinA);
 
-    // Glowing needle beam line crossing the tapered track
+    // Glowing needle beam line extending from the digital card across the track
     final glowPaint = Paint()
       ..color = speedColor.withValues(alpha: 0.45)
       ..strokeWidth = 6.0
