@@ -49,8 +49,6 @@ class AuxiliaryGrid extends StatelessWidget {
     final movingTime = UnitConverter.formatMovingTime(
       telemetry.movingTimeSeconds,
     );
-    final heading =
-        '${telemetry.cardinalDirection} ${telemetry.headingDegrees.toStringAsFixed(0)}°';
 
     return Column(
       children: [

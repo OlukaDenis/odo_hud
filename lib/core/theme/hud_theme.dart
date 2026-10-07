@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/theme_config_record.dart';
+import '../../models/speed_display_skin.dart';
 
 class HudTheme {
   final ThemeConfigRecord config;
@@ -25,6 +26,14 @@ class HudTheme {
   bool get isMetric => config.isMetric;
   String get distanceUnit => config.distanceUnit;
   bool get isDistanceKm => config.distanceUnit == 'km';
+
+  SpeedDisplaySkin get speedSkin =>
+      SpeedDisplaySkin.fromString(config.speedSkin);
+  double get maxSpeedKmh =>
+      config.maxSpeedKmh > 0 ? config.maxSpeedKmh : 180.0;
+  double get maxSpeedMph =>
+      config.maxSpeedMph > 0 ? config.maxSpeedMph : 120.0;
+  double get activeMaxGaugeSpeed => isMetric ? maxSpeedKmh : maxSpeedMph;
 
   bool get isDarkMode =>
       config.backgroundColorValue == 0xFF000000 ||

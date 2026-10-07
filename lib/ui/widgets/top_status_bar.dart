@@ -24,6 +24,7 @@ class TopStatusBar extends StatefulWidget {
   final bool isHudMirrored;
   final VoidCallback? onToggleHud;
   final VoidCallback? onToggleOrientation;
+  final VoidCallback? onSelectSkin;
 
   const TopStatusBar({
     super.key,
@@ -42,6 +43,7 @@ class TopStatusBar extends StatefulWidget {
     this.isHudMirrored = false,
     this.onToggleHud,
     this.onToggleOrientation,
+    this.onSelectSkin,
   });
 
   @override
@@ -127,6 +129,14 @@ class _TopStatusBarState extends State<TopStatusBar>
             onTap: widget.onOpenTripHistory,
           ),
           const SizedBox(width: 8),
+          if (widget.onSelectSkin != null) ...[
+            _buildToolbarButton(
+              icon: Icons.speed_rounded,
+              tooltip: 'Speedometer Skin',
+              onTap: widget.onSelectSkin!,
+            ),
+            const SizedBox(width: 8),
+          ],
           _buildToolbarButton(
             icon: Icons.settings,
             tooltip: 'Settings',

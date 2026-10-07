@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_colors.dart';
-import '../../../core/theme/hud_theme.dart';
 import '../../../core/utils/unit_converter.dart';
-import '../../../models/telemetry_state.dart';
 import '../../../providers/telemetry_provider.dart';
 import '../../../providers/theme_provider.dart';
 import 'compass_dial.dart';
@@ -38,11 +37,19 @@ class CompassBottomSheet extends ConsumerWidget {
         duration: const Duration(seconds: 2),
         content: Row(
           children: [
-            const Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 18),
+            const Icon(
+              Icons.check_circle_outline,
+              color: Colors.greenAccent,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             Text(
               'Coordinates copied: $coordText',
-              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -58,9 +65,17 @@ class CompassBottomSheet extends ConsumerWidget {
 
     final headingDeg = telemetry.headingDegrees;
     final cardinal = telemetry.cardinalDirection;
-    final cardinalFullName = UnitConverter.degreesToCardinalFullName(headingDeg);
-    final altitudeStr = UnitConverter.formatAltitude(telemetry.altitudeMeters, isMetric);
-    final coordsStr = UnitConverter.formatCoordinates(telemetry.latitude, telemetry.longitude);
+    final cardinalFullName = UnitConverter.degreesToCardinalFullName(
+      headingDeg,
+    );
+    final altitudeStr = UnitConverter.formatAltitude(
+      telemetry.altitudeMeters,
+      isMetric,
+    );
+    final coordsStr = UnitConverter.formatCoordinates(
+      telemetry.latitude,
+      telemetry.longitude,
+    );
 
     final isMoving = telemetry.currentSpeedKmh > 1.5;
     final sensorSource = isMoving ? 'GPS Course' : 'Magnetic Sensor';
@@ -174,7 +189,10 @@ class CompassBottomSheet extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: theme.cardBackgroundColor,
                       borderRadius: BorderRadius.circular(20),
@@ -297,7 +315,9 @@ class CompassBottomSheet extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            telemetry.isGpsLocked ? 'Signal Locked' : 'Searching...',
+                            telemetry.isGpsLocked
+                                ? 'Signal Locked'
+                                : 'Searching...',
                             style: TextStyle(
                               fontSize: 10,
                               color: telemetry.isGpsLocked
@@ -326,7 +346,10 @@ class CompassBottomSheet extends ConsumerWidget {
                     telemetry.longitude,
                   ),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: theme.cardBorderColor),
@@ -367,7 +390,9 @@ class CompassBottomSheet extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: theme.isDarkMode ? Colors.white10 : Colors.black12,
+                            color: theme.isDarkMode
+                                ? Colors.white10
+                                : Colors.black12,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
@@ -395,10 +420,7 @@ class CompassBottomSheet extends ConsumerWidget {
                   const SizedBox(width: 5),
                   Text(
                     'Active source: $sensorSource',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.subtitleColor,
-                    ),
+                    style: TextStyle(fontSize: 11, color: theme.subtitleColor),
                   ),
                 ],
               ),

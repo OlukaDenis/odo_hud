@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/hud_theme.dart';
+import '../../models/speed_display_skin.dart';
+import 'skins/classic_speed_skin.dart';
+import 'skins/cockpit_speed_skin.dart';
+import 'skins/digital_speed_skin.dart';
 
 class SpeedDisplay extends StatelessWidget {
   final double currentSpeed;
@@ -8,6 +12,7 @@ class SpeedDisplay extends StatelessWidget {
   final bool isMetric;
   final HudTheme theme;
   final double? customFontSize;
+  final VoidCallback? onTap;
 
   const SpeedDisplay({
     super.key,
@@ -16,75 +21,51 @@ class SpeedDisplay extends StatelessWidget {
     required this.isMetric,
     required this.theme,
     this.customFontSize,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final unitText = isMetric ? 'KM / H' : 'MPH';
+    Widget content;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: currentSpeed, end: currentSpeed),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      builder: (context, animatedSpeed, child) {
-        final speedColor = theme.getSpeedColor(speedKmh);
-        final speedText = animatedSpeed.round().toString();
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            // Calculate responsive font size if not explicitly provided
-            final availableHeight = constraints.maxHeight;
-            final calculatedSize = (availableHeight * 0.55).clamp(64.0, 220.0);
-            final baseSize = customFontSize ?? calculatedSize;
-            final fontSize = baseSize * theme.speedFontScale;
-
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Speed Numeral
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    speedText,
-                    style: theme
-                        .getSpeedTextStyle(
-                          fontSize: fontSize,
-                          color: speedColor,
-                        )
-                        .copyWith(
-                          shadows: [
-                            Shadow(
-                              color: speedColor.withValues(alpha: 0.35),
-                              blurRadius: 16,
-                            ),
-                          ],
-                        ),
-                  ),
-                ),
-
-                // Speed Unit Label
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 0,
-                  ),
-                  child: Text(
-                    unitText,
-                    style: theme
-                        .getTelemetryTextStyle(
-                          fontSize: 14,
-                          color: theme.textColor,
-                          fontWeight: FontWeight.bold,
-                        )
-                        .copyWith(letterSpacing: 1.0),
-                  ),
-                ),
-              ],
-            );
-          },
+    switch (theme.speedSkin) {
+      case SpeedDisplaySkin.classic:
+        content = ClassicSpeedSkin(
+          currentSpeed: currentSpeed,
+          speedKmh: speedKmh,
+          isMetric: isMetric,
+          theme: theme,
+          maxSpeed: theme.activeMaxGaugeSpeed,
         );
-      },
-    );
+        break;
+      case SpeedDisplaySkin.cockpit:
+        content = CockpitSpeedSkin(
+          currentSpeed: currentSpeed,
+          speedKmh: speedKmh,
+          isMetric: isMetric,
+          theme: theme,
+          maxSpeed: theme.activeMaxGaugeSpeed,
+        );
+        break;
+      case SpeedDisplaySkin.digital:
+        content = DigitalSpeedSkin(
+          currentSpeed: currentSpeed,
+          speedKmh: speedKmh,
+          isMetric: isMetric,
+          theme: theme,
+          customFontSize: customFontSize,
+        );
+        break;
+    }
+
+    if (onTap != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: content,
+      );
+    }
+
+    return content;
   }
 }

@@ -13,6 +13,7 @@ import '../../providers/theme_provider.dart';
 import '../widgets/action_bar.dart';
 import '../widgets/dashboard_landscape_layout.dart';
 import '../widgets/dashboard_portrait_layout.dart';
+import '../widgets/speed_skin_selection_sheet.dart';
 import '../widgets/top_status_bar.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -71,6 +72,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (mounted) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
+  }
+
+  void _openSkinSelection() {
+    SpeedSkinSelectionSheet.show(context);
   }
 
   void _confirmResetTrip() {
@@ -468,6 +473,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onToggleHud: () =>
                         ref.read(telemetryProvider.notifier).toggleHudMirror(),
                     onToggleOrientation: () => _toggleOrientation(isLandscape),
+                    onSelectSkin: _openSkinSelection,
                   ),
                   const SizedBox(height: 8),
                   Expanded(
@@ -483,6 +489,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 .toggleHudMirror(),
                             onToggleOrientation: () =>
                                 _toggleOrientation(isLandscape),
+                            onSelectSkin: _openSkinSelection,
                           )
                         : DashboardPortraitLayout(
                             telemetry: telemetry,
@@ -494,6 +501,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 .toggleHudMirror(),
                             onToggleOrientation: () =>
                                 _toggleOrientation(isLandscape),
+                            onSelectSkin: _openSkinSelection,
                           ),
                   ),
 

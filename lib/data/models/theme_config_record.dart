@@ -23,4 +23,8 @@ class ThemeConfigRecord {
   bool isMetric = true; // true = km/h, false = mph
   String distanceUnit = 'km'; // 'km' or 'm' (default: 'km')
   bool onboardingCompleted = false;
+
+  String speedSkin = 'digital'; // 'digital', 'classic', 'cockpit'
+  double maxSpeedKmh = 180.0;
+  double maxSpeedMph = 120.0;
 }

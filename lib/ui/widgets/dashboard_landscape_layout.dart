@@ -12,6 +12,7 @@ class DashboardLandscapeLayout extends StatelessWidget {
   final Widget actionBar;
   final VoidCallback onToggleHud;
   final VoidCallback onToggleOrientation;
+  final VoidCallback? onSelectSkin;
 
   const DashboardLandscapeLayout({
     super.key,
@@ -22,6 +23,7 @@ class DashboardLandscapeLayout extends StatelessWidget {
     required this.actionBar,
     required this.onToggleHud,
     required this.onToggleOrientation,
+    this.onSelectSkin,
   });
 
   @override
@@ -40,6 +42,7 @@ class DashboardLandscapeLayout extends StatelessWidget {
             speedKmh: telemetry.displaySpeedKmh,
             isMetric: isMetric,
             theme: theme,
+            onTap: onSelectSkin,
           ),
         ),
 

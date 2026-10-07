@@ -42,11 +42,19 @@ class ThemeConfigNotifier extends StateNotifier<ThemeConfigRecord> {
       ..telemetryFontFamily = src.telemetryFontFamily
       ..isMetric = src.isMetric
       ..distanceUnit = src.distanceUnit
-      ..onboardingCompleted = src.onboardingCompleted;
+      ..onboardingCompleted = src.onboardingCompleted
+      ..speedSkin = src.speedSkin
+      ..maxSpeedKmh = src.maxSpeedKmh
+      ..maxSpeedMph = src.maxSpeedMph;
   }
 
   Future<void> _load() async {
     final record = await IsarService.instance.getThemeConfig();
+    // Auto-migrate legacy defaults if missing
+    if (record.maxSpeedKmh <= 0) record.maxSpeedKmh = 180.0;
+    if (record.maxSpeedMph <= 0) record.maxSpeedMph = 120.0;
+    if (record.speedSkin.isEmpty) record.speedSkin = 'digital';
+
     // Auto-migrate legacy low-contrast dark card backgrounds to high-contrast surface
     if (record.backgroundColorValue == 0xFF000000 &&
         (record.cardBackgroundColor == 0xFF121212 ||
@@ -181,6 +189,24 @@ class ThemeConfigNotifier extends StateNotifier<ThemeConfigRecord> {
     if (border != null) updated.cardBorderColor = border;
     if (label != null) updated.cardLabelColor = label;
     if (value != null) updated.cardValueColor = value;
+    state = updated;
+    _debounceSave();
+  }
+
+  void setSpeedSkin(String skin) {
+    final updated = _clone(state);
+    updated.speedSkin = skin;
+    state = updated;
+    _debounceSave();
+  }
+
+  void setMaxGaugeSpeed({required double maxSpeed, required bool isMetric}) {
+    final updated = _clone(state);
+    if (isMetric) {
+      updated.maxSpeedKmh = maxSpeed;
+    } else {
+      updated.maxSpeedMph = maxSpeed;
+    }
     state = updated;
     _debounceSave();
   }

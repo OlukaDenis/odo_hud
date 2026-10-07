@@ -57,38 +57,53 @@ const ThemeConfigRecordSchema = CollectionSchema(
       name: r'isMetric',
       type: IsarType.bool,
     ),
-    r'onboardingCompleted': PropertySchema(
+    r'maxSpeedKmh': PropertySchema(
       id: 8,
+      name: r'maxSpeedKmh',
+      type: IsarType.double,
+    ),
+    r'maxSpeedMph': PropertySchema(
+      id: 9,
+      name: r'maxSpeedMph',
+      type: IsarType.double,
+    ),
+    r'onboardingCompleted': PropertySchema(
+      id: 10,
       name: r'onboardingCompleted',
       type: IsarType.bool,
     ),
     r'speedColorCritical': PropertySchema(
-      id: 9,
+      id: 11,
       name: r'speedColorCritical',
       type: IsarType.long,
     ),
     r'speedColorNormal': PropertySchema(
-      id: 10,
+      id: 12,
       name: r'speedColorNormal',
       type: IsarType.long,
     ),
     r'speedColorWarning': PropertySchema(
-      id: 11,
+      id: 13,
       name: r'speedColorWarning',
       type: IsarType.long,
     ),
     r'speedFontFamily': PropertySchema(
-      id: 12,
+      id: 14,
       name: r'speedFontFamily',
       type: IsarType.string,
     ),
+    r'speedSkin': PropertySchema(
+      id: 15,
+      name: r'speedSkin',
+      type: IsarType.string,
+    ),
     r'telemetryFontFamily': PropertySchema(
-      id: 13,
+      id: 16,
       name: r'telemetryFontFamily',
       type: IsarType.string,
     ),
     r'warningThresholdKmh': PropertySchema(
-      id: 14,
+      id: 17,
       name: r'warningThresholdKmh',
       type: IsarType.double,
     )
@@ -115,6 +130,7 @@ int _themeConfigRecordEstimateSize(
   var bytesCount = offsets.last;
   bytesCount += 3 + object.distanceUnit.length * 3;
   bytesCount += 3 + object.speedFontFamily.length * 3;
+  bytesCount += 3 + object.speedSkin.length * 3;
   bytesCount += 3 + object.telemetryFontFamily.length * 3;
   return bytesCount;
 }
@@ -133,13 +149,16 @@ void _themeConfigRecordSerialize(
   writer.writeDouble(offsets[5], object.criticalThresholdKmh);
   writer.writeString(offsets[6], object.distanceUnit);
   writer.writeBool(offsets[7], object.isMetric);
-  writer.writeBool(offsets[8], object.onboardingCompleted);
-  writer.writeLong(offsets[9], object.speedColorCritical);
-  writer.writeLong(offsets[10], object.speedColorNormal);
-  writer.writeLong(offsets[11], object.speedColorWarning);
-  writer.writeString(offsets[12], object.speedFontFamily);
-  writer.writeString(offsets[13], object.telemetryFontFamily);
-  writer.writeDouble(offsets[14], object.warningThresholdKmh);
+  writer.writeDouble(offsets[8], object.maxSpeedKmh);
+  writer.writeDouble(offsets[9], object.maxSpeedMph);
+  writer.writeBool(offsets[10], object.onboardingCompleted);
+  writer.writeLong(offsets[11], object.speedColorCritical);
+  writer.writeLong(offsets[12], object.speedColorNormal);
+  writer.writeLong(offsets[13], object.speedColorWarning);
+  writer.writeString(offsets[14], object.speedFontFamily);
+  writer.writeString(offsets[15], object.speedSkin);
+  writer.writeString(offsets[16], object.telemetryFontFamily);
+  writer.writeDouble(offsets[17], object.warningThresholdKmh);
 }
 
 ThemeConfigRecord _themeConfigRecordDeserialize(
@@ -158,13 +177,16 @@ ThemeConfigRecord _themeConfigRecordDeserialize(
   object.distanceUnit = reader.readString(offsets[6]);
   object.id = id;
   object.isMetric = reader.readBool(offsets[7]);
-  object.onboardingCompleted = reader.readBool(offsets[8]);
-  object.speedColorCritical = reader.readLong(offsets[9]);
-  object.speedColorNormal = reader.readLong(offsets[10]);
-  object.speedColorWarning = reader.readLong(offsets[11]);
-  object.speedFontFamily = reader.readString(offsets[12]);
-  object.telemetryFontFamily = reader.readString(offsets[13]);
-  object.warningThresholdKmh = reader.readDouble(offsets[14]);
+  object.maxSpeedKmh = reader.readDouble(offsets[8]);
+  object.maxSpeedMph = reader.readDouble(offsets[9]);
+  object.onboardingCompleted = reader.readBool(offsets[10]);
+  object.speedColorCritical = reader.readLong(offsets[11]);
+  object.speedColorNormal = reader.readLong(offsets[12]);
+  object.speedColorWarning = reader.readLong(offsets[13]);
+  object.speedFontFamily = reader.readString(offsets[14]);
+  object.speedSkin = reader.readString(offsets[15]);
+  object.telemetryFontFamily = reader.readString(offsets[16]);
+  object.warningThresholdKmh = reader.readDouble(offsets[17]);
   return object;
 }
 
@@ -192,18 +214,24 @@ P _themeConfigRecordDeserializeProp<P>(
     case 7:
       return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readBool(offset)) as P;
+      return (reader.readDouble(offset)) as P;
     case 9:
-      return (reader.readLong(offset)) as P;
+      return (reader.readDouble(offset)) as P;
     case 10:
-      return (reader.readLong(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 11:
       return (reader.readLong(offset)) as P;
     case 12:
-      return (reader.readString(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 13:
-      return (reader.readString(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
+      return (reader.readString(offset)) as P;
+    case 16:
+      return (reader.readString(offset)) as P;
+    case 17:
       return (reader.readDouble(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -855,6 +883,138 @@ extension ThemeConfigRecordQueryFilter
   }
 
   QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedKmhEqualTo(
+    double value, {
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'maxSpeedKmh',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedKmhGreaterThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'maxSpeedKmh',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedKmhLessThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'maxSpeedKmh',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedKmhBetween(
+    double lower,
+    double upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'maxSpeedKmh',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedMphEqualTo(
+    double value, {
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'maxSpeedMph',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedMphGreaterThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'maxSpeedMph',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedMphLessThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'maxSpeedMph',
+        value: value,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      maxSpeedMphBetween(
+    double lower,
+    double upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'maxSpeedMph',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
       onboardingCompletedEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -1163,6 +1323,142 @@ extension ThemeConfigRecordQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'speedFontFamily',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'speedSkin',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'speedSkin',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'speedSkin',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'speedSkin',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterFilterCondition>
+      speedSkinIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'speedSkin',
         value: '',
       ));
     });
@@ -1492,6 +1788,34 @@ extension ThemeConfigRecordQuerySortBy
   }
 
   QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortByMaxSpeedKmh() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedKmh', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortByMaxSpeedKmhDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedKmh', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortByMaxSpeedMph() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedMph', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortByMaxSpeedMphDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedMph', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
       sortByOnboardingCompleted() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'onboardingCompleted', Sort.asc);
@@ -1558,6 +1882,20 @@ extension ThemeConfigRecordQuerySortBy
       sortBySpeedFontFamilyDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'speedFontFamily', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortBySpeedSkin() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'speedSkin', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      sortBySpeedSkinDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'speedSkin', Sort.desc);
     });
   }
 
@@ -1718,6 +2056,34 @@ extension ThemeConfigRecordQuerySortThenBy
   }
 
   QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenByMaxSpeedKmh() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedKmh', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenByMaxSpeedKmhDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedKmh', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenByMaxSpeedMph() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedMph', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenByMaxSpeedMphDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'maxSpeedMph', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
       thenByOnboardingCompleted() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'onboardingCompleted', Sort.asc);
@@ -1784,6 +2150,20 @@ extension ThemeConfigRecordQuerySortThenBy
       thenBySpeedFontFamilyDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'speedFontFamily', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenBySpeedSkin() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'speedSkin', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QAfterSortBy>
+      thenBySpeedSkinDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'speedSkin', Sort.desc);
     });
   }
 
@@ -1875,6 +2255,20 @@ extension ThemeConfigRecordQueryWhereDistinct
   }
 
   QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QDistinct>
+      distinctByMaxSpeedKmh() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'maxSpeedKmh');
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QDistinct>
+      distinctByMaxSpeedMph() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'maxSpeedMph');
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QDistinct>
       distinctByOnboardingCompleted() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'onboardingCompleted');
@@ -1907,6 +2301,13 @@ extension ThemeConfigRecordQueryWhereDistinct
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'speedFontFamily',
           caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, ThemeConfigRecord, QDistinct>
+      distinctBySpeedSkin({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'speedSkin', caseSensitive: caseSensitive);
     });
   }
 
@@ -1989,6 +2390,20 @@ extension ThemeConfigRecordQueryProperty
     });
   }
 
+  QueryBuilder<ThemeConfigRecord, double, QQueryOperations>
+      maxSpeedKmhProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'maxSpeedKmh');
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, double, QQueryOperations>
+      maxSpeedMphProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'maxSpeedMph');
+    });
+  }
+
   QueryBuilder<ThemeConfigRecord, bool, QQueryOperations>
       onboardingCompletedProperty() {
     return QueryBuilder.apply(this, (query) {
@@ -2021,6 +2436,13 @@ extension ThemeConfigRecordQueryProperty
       speedFontFamilyProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'speedFontFamily');
+    });
+  }
+
+  QueryBuilder<ThemeConfigRecord, String, QQueryOperations>
+      speedSkinProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'speedSkin');
     });
   }
 

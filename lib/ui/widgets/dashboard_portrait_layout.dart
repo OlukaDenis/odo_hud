@@ -11,6 +11,7 @@ class DashboardPortraitLayout extends StatelessWidget {
   final bool isLandscape;
   final VoidCallback onToggleHud;
   final VoidCallback onToggleOrientation;
+  final VoidCallback? onSelectSkin;
 
   const DashboardPortraitLayout({
     super.key,
@@ -20,6 +21,7 @@ class DashboardPortraitLayout extends StatelessWidget {
     required this.isLandscape,
     required this.onToggleHud,
     required this.onToggleOrientation,
+    this.onSelectSkin,
   });
 
   @override
@@ -38,6 +40,7 @@ class DashboardPortraitLayout extends StatelessWidget {
             speedKmh: telemetry.displaySpeedKmh,
             isMetric: isMetric,
             theme: theme,
+            onTap: onSelectSkin,
           ),
         ),
 

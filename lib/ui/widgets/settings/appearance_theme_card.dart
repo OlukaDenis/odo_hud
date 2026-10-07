@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/hud_theme.dart';
 import '../../../providers/speed_font_size_provider.dart';
 import '../../../providers/theme_provider.dart';
+import '../speed_skin_selection_sheet.dart';
 import 'color_customization_sheet.dart';
 import 'font_selection_sheet.dart';
 import 'speed_font_size_sheet.dart';
@@ -33,6 +34,65 @@ class AppearanceThemeCard extends ConsumerWidget {
           ),
           child: Column(
             children: [
+              // Speedometer Skin Tile (Opens SpeedSkinSelectionSheet)
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.textColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.speed_rounded,
+                    color: theme.textColor,
+                    size: 20,
+                  ),
+                ),
+                title: Text(
+                  'Speedometer Skin',
+                  style: TextStyle(
+                    color: theme.textColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  '${theme.speedSkin.label} (Tap to change)',
+                  style: TextStyle(color: theme.subtitleColor, fontSize: 12),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.speedNormal.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        theme.speedSkin.label.toUpperCase(),
+                        style: TextStyle(
+                          color: theme.speedNormal,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.subtitleColor,
+                      size: 20,
+                    ),
+                  ],
+                ),
+                onTap: () => SpeedSkinSelectionSheet.show(context),
+              ),
+              Divider(color: theme.dividerColor, height: 1),
+
               // Theme Mode Selector Tile (Opens Bottom Sheet)
               ListTile(
                 leading: Container(

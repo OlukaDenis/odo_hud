@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/hud_theme.dart';
 import '../../../providers/theme_provider.dart';
 import 'distance_unit_selection_sheet.dart';
+import 'max_speed_selection_sheet.dart';
 import 'speed_unit_selection_sheet.dart';
 
 class SpeedUnitCard extends ConsumerWidget {
@@ -85,6 +86,65 @@ class SpeedUnitCard extends ConsumerWidget {
                   ],
                 ),
                 onTap: () => SpeedUnitSelectionSheet.show(context),
+              ),
+              Divider(color: theme.dividerColor, height: 1),
+
+              // Max Speed Scale Tile (Opens MaxSpeedSelectionSheet)
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.textColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.shutter_speed_rounded,
+                    color: theme.textColor,
+                    size: 20,
+                  ),
+                ),
+                title: Text(
+                  'Max Speed Scale',
+                  style: TextStyle(
+                    color: theme.textColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  '${theme.activeMaxGaugeSpeed.toInt()} ${theme.isMetric ? "km/h" : "mph"} maximum gauge limit',
+                  style: TextStyle(color: theme.subtitleColor, fontSize: 12),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.speedNormal.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${theme.activeMaxGaugeSpeed.toInt()} ${theme.isMetric ? "KM/H" : "MPH"}',
+                        style: TextStyle(
+                          color: theme.speedNormal,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.subtitleColor,
+                      size: 20,
+                    ),
+                  ],
+                ),
+                onTap: () => MaxSpeedSelectionSheet.show(context),
               ),
               Divider(color: theme.dividerColor, height: 1),
 
