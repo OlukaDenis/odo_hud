@@ -124,6 +124,7 @@ class IsarService {
       record.activeTripMeters = 0.0;
       record.activeTripMovingSeconds = 0;
       record.maxSpeedKmh = 0.0;
+      record.activeRoutePointsJson = null;
       record.lastSavedTimestamp = DateTime.now();
       await db.telemetryRecords.put(record);
     });

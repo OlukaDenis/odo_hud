@@ -5,6 +5,7 @@ import '../services/permission_service.dart';
 import '../data/models/trip_record.dart';
 import '../ui/screens/dashboard_screen.dart';
 import '../ui/screens/fullscreen_dashboard_screen.dart';
+import '../ui/screens/fullscreen_route_map_screen.dart';
 import '../ui/screens/onboarding_screen.dart';
 import '../ui/screens/permissions_screen.dart';
 import '../ui/screens/settings_screen.dart';
@@ -59,6 +60,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) {
               final trip = state.extra as TripRecord;
               return TripDetailScreen(trip: trip);
+            },
+          ),
+          GoRoute(
+            path: 'route-map',
+            builder: (context, state) {
+              final trip = state.extra as TripRecord;
+              return FullscreenRouteMapScreen(trip: trip);
             },
           ),
         ],

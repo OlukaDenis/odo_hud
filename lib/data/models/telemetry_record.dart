@@ -11,4 +11,5 @@ class TelemetryRecord {
   int activeTripMovingSeconds = 0;
   double maxSpeedKmh = 0.0;
   DateTime lastSavedTimestamp = DateTime.now();
+  String? activeRoutePointsJson;
 }

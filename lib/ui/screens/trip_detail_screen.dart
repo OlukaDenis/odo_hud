@@ -8,11 +8,17 @@ import '../../core/utils/unit_converter.dart';
 import '../../data/database/isar_service.dart';
 import '../../data/models/trip_record.dart';
 import '../../providers/theme_provider.dart';
+import '../widgets/trip_route_map_card.dart';
 
 class TripDetailScreen extends ConsumerStatefulWidget {
   final TripRecord trip;
+  final WidgetBuilder? mapBuilderOverride;
 
-  const TripDetailScreen({super.key, required this.trip});
+  const TripDetailScreen({
+    super.key,
+    required this.trip,
+    this.mapBuilderOverride,
+  });
 
   @override
   ConsumerState<TripDetailScreen> createState() => _TripDetailScreenState();
@@ -261,7 +267,16 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           _buildHeroHeader(dateStr, startTimeStr, endTimeStr, theme),
           const SizedBox(height: 16),
 
-          // 2. Primary 4-Stat Metric Grid
+          // 2. Recorded Route Map Card (Interactive + Expand to Fullscreen)
+          TripRouteMapCard(
+            trip: _trip,
+            theme: theme,
+            isMetric: isMetric,
+            mapBuilderOverride: widget.mapBuilderOverride,
+          ),
+          const SizedBox(height: 16),
+
+          // 3. Primary 4-Stat Metric Grid
           _buildPrimaryStatsGrid(
             dist: dist,
             distUnit: distUnit,

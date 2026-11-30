@@ -1,3 +1,5 @@
+import 'route_point.dart';
+
 class TelemetryState {
   final double currentSpeedKmh;
   final double currentSpeedMph;
@@ -24,6 +26,8 @@ class TelemetryState {
   final double altitudeMeters;
   final double latitude;
   final double longitude;
+  final List<RoutePoint> activeRoutePoints;
+  final int routeRevision;
 
   const TelemetryState({
     this.currentSpeedKmh = 0.0,
@@ -51,6 +55,8 @@ class TelemetryState {
     this.altitudeMeters = 0.0,
     this.latitude = 0.0,
     this.longitude = 0.0,
+    this.activeRoutePoints = const [],
+    this.routeRevision = 0,
   });
 
   TelemetryState copyWith({
@@ -79,6 +85,8 @@ class TelemetryState {
     double? altitudeMeters,
     double? latitude,
     double? longitude,
+    List<RoutePoint>? activeRoutePoints,
+    int? routeRevision,
   }) {
     return TelemetryState(
       currentSpeedKmh: currentSpeedKmh ?? this.currentSpeedKmh,
@@ -108,6 +116,8 @@ class TelemetryState {
       altitudeMeters: altitudeMeters ?? this.altitudeMeters,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      activeRoutePoints: activeRoutePoints ?? this.activeRoutePoints,
+      routeRevision: routeRevision ?? this.routeRevision,
     );
   }
 }

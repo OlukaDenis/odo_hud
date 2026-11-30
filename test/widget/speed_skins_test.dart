@@ -7,6 +7,7 @@ import 'package:odo_hud/models/speed_display_skin.dart';
 import 'package:odo_hud/ui/widgets/skins/classic_speed_skin.dart';
 import 'package:odo_hud/ui/widgets/skins/cockpit_speed_skin.dart';
 import 'package:odo_hud/ui/widgets/skins/digital_speed_skin.dart';
+import 'package:odo_hud/ui/widgets/skins/map_speed_skin.dart';
 import 'package:odo_hud/ui/widgets/settings/max_speed_selection_sheet.dart';
 import 'package:odo_hud/ui/widgets/speed_display.dart';
 import 'package:odo_hud/ui/widgets/speed_skin_selection_sheet.dart';
@@ -127,7 +128,7 @@ void main() {
     });
 
     testWidgets(
-      'SpeedSkinSelectionSheet renders Digital, Classic, Cockpit horizontal chips',
+      'SpeedSkinSelectionSheet renders Digital, Classic, Cockpit, and Map chips',
       (tester) async {
         await tester.pumpWidget(
           const ProviderScope(
@@ -144,8 +145,52 @@ void main() {
         expect(find.text('Digital'), findsOneWidget);
         expect(find.text('Classic'), findsOneWidget);
         expect(find.text('Cockpit'), findsOneWidget);
+        expect(find.text('Map'), findsOneWidget);
         // Verify descriptions and max scale are not present in this sheet
         expect(find.textContaining('MAX SCALE'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'SpeedDisplay renders MapSpeedSkin with speed pill and does not intercept map tap',
+      (tester) async {
+        final config = ThemeConfigRecord()
+          ..id = 1
+          ..speedSkin = 'map';
+        final theme = HudTheme(config);
+        bool outerTapped = false;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: SpeedDisplay(
+                  currentSpeed: 88,
+                  speedKmh: 88,
+                  isMetric: true,
+                  theme: theme,
+                  onTap: () => outerTapped = true,
+                  mapBuilderOverride: (_) => Container(
+                    key: const Key('mock_google_map'),
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(MapSpeedSkin), findsOneWidget);
+        expect(find.byKey(const Key('mock_google_map')), findsOneWidget);
+        expect(find.text('88'), findsOneWidget);
+        expect(find.text('KM/H'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const Key('mock_google_map')),
+          warnIfMissed: false,
+        );
+        expect(outerTapped, isFalse);
       },
     );
 
@@ -173,11 +218,13 @@ void main() {
       expect(SpeedDisplaySkin.fromString('digital'), SpeedDisplaySkin.digital);
       expect(SpeedDisplaySkin.fromString('classic'), SpeedDisplaySkin.classic);
       expect(SpeedDisplaySkin.fromString('cockpit'), SpeedDisplaySkin.cockpit);
+      expect(SpeedDisplaySkin.fromString('map'), SpeedDisplaySkin.map);
       expect(SpeedDisplaySkin.fromString(null), SpeedDisplaySkin.digital);
 
       expect(SpeedDisplaySkin.digital.label, 'Digital');
       expect(SpeedDisplaySkin.classic.label, 'Classic');
       expect(SpeedDisplaySkin.cockpit.label, 'Cockpit');
+      expect(SpeedDisplaySkin.map.label, 'Map');
     });
   });
 }

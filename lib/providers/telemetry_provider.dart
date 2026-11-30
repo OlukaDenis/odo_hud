@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_constants.dart';
+import '../core/utils/route_point_filter.dart';
 import '../core/utils/unit_converter.dart';
 import '../data/database/isar_service.dart';
 import '../data/models/telemetry_record.dart';
+import '../data/models/theme_config_record.dart';
 import '../data/models/trip_record.dart';
+import '../models/route_point.dart';
 import '../models/speed_calibration_config.dart';
 import '../models/telemetry_state.dart';
 import '../services/foreground_service.dart';
 import '../services/location_service.dart';
 import '../services/sensor_service.dart';
 import 'speed_calibration_provider.dart';
+import 'theme_provider.dart';
 
 final isarServiceProvider = Provider<IsarService>((ref) {
   return IsarService.instance;
@@ -26,6 +30,18 @@ final telemetryProvider =
 
   ref.listen<SpeedCalibrationConfig>(speedCalibrationProvider, (prev, next) {
     notifier.updateCalibration(next);
+  });
+
+  final initialTheme = ref.read(themeConfigProvider);
+  notifier.updateSpeedThresholds(
+    warningKmh: initialTheme.warningThresholdKmh,
+    criticalKmh: initialTheme.criticalThresholdKmh,
+  );
+  ref.listen<ThemeConfigRecord>(themeConfigProvider, (prev, next) {
+    notifier.updateSpeedThresholds(
+      warningKmh: next.warningThresholdKmh,
+      criticalKmh: next.criticalThresholdKmh,
+    );
   });
 
   return notifier;
@@ -57,11 +73,25 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
   int _recordedTripPauseSeconds = 0; // Paused / idle seconds
   double _recordedTripMaxSpeedKmh = 0.0;
   final List<TripEvent> _tripEvents = [];
+  final List<RoutePoint> _activeRoutePoints = [];
+  int _currentSegmentIndex = 0;
+  int _routeRevision = 0;
+
+  double _warningThresholdKmh = 100.0;
+  double _criticalThresholdKmh = 130.0;
 
   SpeedCalibrationConfig _calibration = SpeedCalibrationConfig.gpsTrue;
 
   TelemetryNotifier(this._isar) : super(const TelemetryState()) {
     _initialize();
+  }
+
+  void updateSpeedThresholds({
+    required double warningKmh,
+    required double criticalKmh,
+  }) {
+    _warningThresholdKmh = warningKmh;
+    _criticalThresholdKmh = criticalKmh;
   }
 
   void updateCalibration(SpeedCalibrationConfig config) {
@@ -223,6 +253,38 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
             useGpsHeading ? update.headingDegrees : state.headingDegrees;
         final cardinal = UnitConverter.degreesToCardinal(effectiveHeading);
 
+        // Background GPS route breadcrumb recording whenever a trip is active
+        // (runs regardless of whether Map skin is currently visible)
+        bool routeUpdated = false;
+        if (state.isRecordingTrip && !state.isTripPaused && update.isGpsLocked) {
+          final decision = RoutePointFilter.evaluate(
+            latitude: update.latitude,
+            longitude: update.longitude,
+            speedKmh: displayKmh,
+            accuracyMeters: update.accuracyMeters,
+            timestampMs: update.timestamp.millisecondsSinceEpoch,
+            currentSegmentIndex: _currentSegmentIndex,
+            lastPoint:
+                _activeRoutePoints.isNotEmpty ? _activeRoutePoints.last : null,
+            warningThresholdKmh: _warningThresholdKmh,
+            criticalThresholdKmh: _criticalThresholdKmh,
+          );
+          if (decision.shouldRecord) {
+            _currentSegmentIndex = decision.segmentIndex;
+            _activeRoutePoints.add(
+              RoutePoint(
+                latitude: update.latitude,
+                longitude: update.longitude,
+                speedKmh: displayKmh,
+                timestampMs: update.timestamp.millisecondsSinceEpoch,
+                segmentIndex: _currentSegmentIndex,
+              ),
+            );
+            _routeRevision++;
+            routeUpdated = true;
+          }
+        }
+
         state = state.copyWith(
           currentSpeedKmh: speedKmh,
           currentSpeedMph: speedMph,
@@ -242,6 +304,10 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
           altitudeMeters: update.altitudeMeters,
           latitude: update.latitude,
           longitude: update.longitude,
+          activeRoutePoints: routeUpdated
+              ? List<RoutePoint>.unmodifiable(_activeRoutePoints)
+              : null,
+          routeRevision: routeUpdated ? _routeRevision : null,
         );
       },
       onError: (e) {
@@ -273,7 +339,10 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       ..lifetimeOdometerMeters = _lifetimeOdometerMeters
       ..activeTripMeters = _activeTripMeters
       ..activeTripMovingSeconds = _activeTripMovingSeconds
-      ..maxSpeedKmh = _maxSpeedKmh;
+      ..maxSpeedKmh = _maxSpeedKmh
+      ..activeRoutePointsJson = state.isRecordingTrip && _activeRoutePoints.isNotEmpty
+          ? RoutePoint.encodeList(_activeRoutePoints)
+          : null;
     await _isar.saveTelemetryRecord(record);
   }
 
@@ -304,6 +373,20 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _maxSpeedKmh = state.currentSpeedKmh;
 
     _tripEvents.clear();
+    _activeRoutePoints.clear();
+    _currentSegmentIndex = 0;
+    if (state.isGpsLocked && (state.latitude != 0.0 || state.longitude != 0.0)) {
+      _activeRoutePoints.add(
+        RoutePoint(
+          latitude: state.latitude,
+          longitude: state.longitude,
+          speedKmh: state.displaySpeedKmh,
+          timestampMs: _recordingStartTime!.millisecondsSinceEpoch,
+          segmentIndex: 0,
+        ),
+      );
+    }
+    _routeRevision++;
     _tripEvents.add(
       TripEvent(
         type: 'start',
@@ -328,6 +411,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       recordedTripDistanceKm: 0.0,
       recordedTripSeconds: 0,
       recordedTripMaxSpeedKmh: _recordedTripMaxSpeedKmh,
+      activeRoutePoints: List<RoutePoint>.unmodifiable(_activeRoutePoints),
+      routeRevision: _routeRevision,
     );
   }
 
@@ -336,6 +421,11 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     final willBePaused = !state.isTripPaused;
     final now = DateTime.now();
     final currentDistKm = UnitConverter.metersToKm(_recordedTripMeters);
+
+    if (!willBePaused && _activeRoutePoints.isNotEmpty) {
+      // Break polyline cleanly when resuming so paused travel doesn't draw a teleport line
+      _currentSegmentIndex++;
+    }
 
     _tripEvents.add(
       TripEvent(
@@ -386,6 +476,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       ..title = _generateHumanTripTitle(start)
       ..isCompleted = true;
     trip.events = List.from(_tripEvents);
+    trip.routePoints = List.from(_activeRoutePoints);
 
     await _isar.saveTrip(trip);
 
@@ -399,6 +490,9 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _recordedTripPauseSeconds = 0;
     _recordingStartTime = null;
     _tripEvents.clear();
+    _activeRoutePoints.clear();
+    _currentSegmentIndex = 0;
+    _routeRevision++;
     LocationService.instance.resetLastPosition();
     await _isar.resetTrip();
 
@@ -414,6 +508,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       recordedTripDistanceKm: 0.0,
       recordedTripSeconds: 0,
       recordedTripMaxSpeedKmh: 0.0,
+      activeRoutePoints: const [],
+      routeRevision: _routeRevision,
     );
 
     return trip;
@@ -427,6 +523,9 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _recordedTripPauseSeconds = 0;
     _recordedTripMaxSpeedKmh = 0.0;
     _tripEvents.clear();
+    _activeRoutePoints.clear();
+    _currentSegmentIndex = 0;
+    _routeRevision++;
 
     _activeTripMeters = 0.0;
     _activeTripMovingSeconds = 0;
@@ -446,6 +545,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       recordedTripDistanceKm: 0.0,
       recordedTripSeconds: 0,
       recordedTripMaxSpeedKmh: 0.0,
+      activeRoutePoints: const [],
+      routeRevision: _routeRevision,
     );
   }
 

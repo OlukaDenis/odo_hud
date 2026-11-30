@@ -101,7 +101,7 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
 
-            // 3. Horizontal Icon Chips Row (Digital, Classic, Cockpit)
+            // 3. Responsive 2×2 Skin Grid (Digital, Classic, Cockpit, Map)
             Row(
               children: [
                 Expanded(
@@ -131,7 +131,11 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     },
                   ),
                 ),
-                const SizedBox(width: 12),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
                 Expanded(
                   child: _buildSkinChip(
                     skin: SpeedDisplaySkin.cockpit,
@@ -142,6 +146,20 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       notifier.setSpeedSkin('cockpit');
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildSkinChip(
+                    skin: SpeedDisplaySkin.map,
+                    title: 'Map',
+                    icon: Icons.map_rounded,
+                    isSelected: currentSkin == SpeedDisplaySkin.map,
+                    theme: liveTheme,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      notifier.setSpeedSkin('map');
                     },
                   ),
                 ),

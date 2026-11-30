@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:isar/isar.dart';
+import '../../models/route_point.dart';
 
 part 'trip_record.g.dart';
 
@@ -49,6 +50,7 @@ class TripRecord {
   bool isCompleted = true;
 
   String? eventsJson;
+  String? routePointsJson;
 
   @ignore
   List<TripEvent> get events {
@@ -65,5 +67,12 @@ class TripRecord {
 
   set events(List<TripEvent> list) {
     eventsJson = jsonEncode(list.map((e) => e.toJson()).toList());
+  }
+
+  @ignore
+  List<RoutePoint> get routePoints => RoutePoint.decodeList(routePointsJson);
+
+  set routePoints(List<RoutePoint> list) {
+    routePointsJson = list.isEmpty ? null : RoutePoint.encodeList(list);
   }
 }

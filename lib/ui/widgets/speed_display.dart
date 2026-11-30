@@ -5,6 +5,7 @@ import '../../models/speed_display_skin.dart';
 import 'skins/classic_speed_skin.dart';
 import 'skins/cockpit_speed_skin.dart';
 import 'skins/digital_speed_skin.dart';
+import 'skins/map_speed_skin.dart';
 
 class SpeedDisplay extends StatelessWidget {
   final double currentSpeed;
@@ -13,6 +14,7 @@ class SpeedDisplay extends StatelessWidget {
   final HudTheme theme;
   final double? customFontSize;
   final VoidCallback? onTap;
+  final WidgetBuilder? mapBuilderOverride;
 
   const SpeedDisplay({
     super.key,
@@ -22,6 +24,7 @@ class SpeedDisplay extends StatelessWidget {
     required this.theme,
     this.customFontSize,
     this.onTap,
+    this.mapBuilderOverride,
   });
 
   @override
@@ -47,6 +50,15 @@ class SpeedDisplay extends StatelessWidget {
           maxSpeed: theme.activeMaxGaugeSpeed,
         );
         break;
+      case SpeedDisplaySkin.map:
+        content = MapSpeedSkin(
+          currentSpeed: currentSpeed,
+          speedKmh: speedKmh,
+          isMetric: isMetric,
+          theme: theme,
+          mapBuilderOverride: mapBuilderOverride,
+        );
+        break;
       case SpeedDisplaySkin.digital:
         content = DigitalSpeedSkin(
           currentSpeed: currentSpeed,
@@ -58,7 +70,8 @@ class SpeedDisplay extends StatelessWidget {
         break;
     }
 
-    if (onTap != null) {
+    // Never intercept interactive map gestures (pan/zoom/rotate) with onTap
+    if (onTap != null && theme.speedSkin != SpeedDisplaySkin.map) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

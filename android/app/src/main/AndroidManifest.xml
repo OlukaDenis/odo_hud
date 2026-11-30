@@ -21,6 +21,11 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher">
 
+        <!-- Google Maps API Key injected via android/local.properties (MAPS_API_KEY) -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
         <!-- Push & Foreground Notification Default Icon -->
         <meta-data
             android:name="com.pravera.flutter_foreground_task.notification_icon"

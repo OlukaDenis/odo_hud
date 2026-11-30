@@ -17,28 +17,33 @@ const TelemetryRecordSchema = CollectionSchema(
   name: r'TelemetryRecord',
   id: -3169681680747218203,
   properties: {
-    r'activeTripMeters': PropertySchema(
+    r'activeRoutePointsJson': PropertySchema(
       id: 0,
+      name: r'activeRoutePointsJson',
+      type: IsarType.string,
+    ),
+    r'activeTripMeters': PropertySchema(
+      id: 1,
       name: r'activeTripMeters',
       type: IsarType.double,
     ),
     r'activeTripMovingSeconds': PropertySchema(
-      id: 1,
+      id: 2,
       name: r'activeTripMovingSeconds',
       type: IsarType.long,
     ),
     r'lastSavedTimestamp': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'lastSavedTimestamp',
       type: IsarType.dateTime,
     ),
     r'lifetimeOdometerMeters': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'lifetimeOdometerMeters',
       type: IsarType.double,
     ),
     r'maxSpeedKmh': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'maxSpeedKmh',
       type: IsarType.double,
     )
@@ -63,6 +68,12 @@ int _telemetryRecordEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
+  {
+    final value = object.activeRoutePointsJson;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -72,11 +83,12 @@ void _telemetryRecordSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeDouble(offsets[0], object.activeTripMeters);
-  writer.writeLong(offsets[1], object.activeTripMovingSeconds);
-  writer.writeDateTime(offsets[2], object.lastSavedTimestamp);
-  writer.writeDouble(offsets[3], object.lifetimeOdometerMeters);
-  writer.writeDouble(offsets[4], object.maxSpeedKmh);
+  writer.writeString(offsets[0], object.activeRoutePointsJson);
+  writer.writeDouble(offsets[1], object.activeTripMeters);
+  writer.writeLong(offsets[2], object.activeTripMovingSeconds);
+  writer.writeDateTime(offsets[3], object.lastSavedTimestamp);
+  writer.writeDouble(offsets[4], object.lifetimeOdometerMeters);
+  writer.writeDouble(offsets[5], object.maxSpeedKmh);
 }
 
 TelemetryRecord _telemetryRecordDeserialize(
@@ -86,12 +98,13 @@ TelemetryRecord _telemetryRecordDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = TelemetryRecord();
-  object.activeTripMeters = reader.readDouble(offsets[0]);
-  object.activeTripMovingSeconds = reader.readLong(offsets[1]);
+  object.activeRoutePointsJson = reader.readStringOrNull(offsets[0]);
+  object.activeTripMeters = reader.readDouble(offsets[1]);
+  object.activeTripMovingSeconds = reader.readLong(offsets[2]);
   object.id = id;
-  object.lastSavedTimestamp = reader.readDateTime(offsets[2]);
-  object.lifetimeOdometerMeters = reader.readDouble(offsets[3]);
-  object.maxSpeedKmh = reader.readDouble(offsets[4]);
+  object.lastSavedTimestamp = reader.readDateTime(offsets[3]);
+  object.lifetimeOdometerMeters = reader.readDouble(offsets[4]);
+  object.maxSpeedKmh = reader.readDouble(offsets[5]);
   return object;
 }
 
@@ -103,14 +116,16 @@ P _telemetryRecordDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readDouble(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 1:
-      return (reader.readLong(offset)) as P;
-    case 2:
-      return (reader.readDateTime(offset)) as P;
-    case 3:
       return (reader.readDouble(offset)) as P;
+    case 2:
+      return (reader.readLong(offset)) as P;
+    case 3:
+      return (reader.readDateTime(offset)) as P;
     case 4:
+      return (reader.readDouble(offset)) as P;
+    case 5:
       return (reader.readDouble(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -212,6 +227,161 @@ extension TelemetryRecordQueryWhere
 
 extension TelemetryRecordQueryFilter
     on QueryBuilder<TelemetryRecord, TelemetryRecord, QFilterCondition> {
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'activeRoutePointsJson',
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'activeRoutePointsJson',
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'activeRoutePointsJson',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'activeRoutePointsJson',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonMatches(String pattern,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'activeRoutePointsJson',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'activeRoutePointsJson',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
+      activeRoutePointsJsonIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'activeRoutePointsJson',
+        value: '',
+      ));
+    });
+  }
+
   QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterFilterCondition>
       activeTripMetersEqualTo(
     double value, {
@@ -588,6 +758,20 @@ extension TelemetryRecordQueryLinks
 extension TelemetryRecordQuerySortBy
     on QueryBuilder<TelemetryRecord, TelemetryRecord, QSortBy> {
   QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
+      sortByActiveRoutePointsJson() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'activeRoutePointsJson', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
+      sortByActiveRoutePointsJsonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'activeRoutePointsJson', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
       sortByActiveTripMeters() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'activeTripMeters', Sort.asc);
@@ -660,6 +844,20 @@ extension TelemetryRecordQuerySortBy
 
 extension TelemetryRecordQuerySortThenBy
     on QueryBuilder<TelemetryRecord, TelemetryRecord, QSortThenBy> {
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
+      thenByActiveRoutePointsJson() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'activeRoutePointsJson', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
+      thenByActiveRoutePointsJsonDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'activeRoutePointsJson', Sort.desc);
+    });
+  }
+
   QueryBuilder<TelemetryRecord, TelemetryRecord, QAfterSortBy>
       thenByActiveTripMeters() {
     return QueryBuilder.apply(this, (query) {
@@ -746,6 +944,14 @@ extension TelemetryRecordQuerySortThenBy
 extension TelemetryRecordQueryWhereDistinct
     on QueryBuilder<TelemetryRecord, TelemetryRecord, QDistinct> {
   QueryBuilder<TelemetryRecord, TelemetryRecord, QDistinct>
+      distinctByActiveRoutePointsJson({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'activeRoutePointsJson',
+          caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, TelemetryRecord, QDistinct>
       distinctByActiveTripMeters() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'activeTripMeters');
@@ -786,6 +992,13 @@ extension TelemetryRecordQueryProperty
   QueryBuilder<TelemetryRecord, int, QQueryOperations> idProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'id');
+    });
+  }
+
+  QueryBuilder<TelemetryRecord, String?, QQueryOperations>
+      activeRoutePointsJsonProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'activeRoutePointsJson');
     });
   }
 
