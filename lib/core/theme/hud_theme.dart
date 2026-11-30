@@ -45,6 +45,19 @@ class HudTheme {
   Color get dividerColor =>
       isDarkMode ? Colors.white12 : const Color(0x1F000000);
 
+  /// Standardized card corner radius across the entire app (8px)
+  static const double cardRadius = 8.0;
+
+  /// Smooth, subtle card border color replacing harsh solid borders
+  Color get smoothCardBorderColor => isDarkMode
+      ? Colors.white.withValues(alpha: 0.08)
+      : Colors.black.withValues(alpha: 0.08);
+
+  BorderSide get cardBorderSide => BorderSide(
+        color: smoothCardBorderColor,
+        width: 0.8,
+      );
+
   String get activeFontFamily => config.speedFontFamily;
 
   Color getSpeedColor(double speedKmh) {

@@ -106,83 +106,68 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
   }
 
   Future<void> _initialize() async {
-    // 1. Load persisted totals from Isar
+    // 1. Load lifetime odometer total from Isar (active trip starts at 0 until Start is tapped)
     final record = await _isar.getTelemetryRecord();
     _lifetimeOdometerMeters = record.lifetimeOdometerMeters;
-    _activeTripMeters = record.activeTripMeters;
-    _activeTripMovingSeconds = record.activeTripMovingSeconds;
-    _maxSpeedKmh = record.maxSpeedKmh;
-
-    final tripKm = UnitConverter.metersToKm(_activeTripMeters);
     final odoKm = UnitConverter.metersToKm(_lifetimeOdometerMeters);
-    final avgSpeedKmh = _activeTripMovingSeconds > 0
-        ? tripKm / (_activeTripMovingSeconds / 3600.0)
-        : 0.0;
 
     state = state.copyWith(
-      tripDistanceKm: tripKm,
-      tripDistanceMiles: UnitConverter.kmToMiles(tripKm),
       odometerKm: odoKm,
-      movingTimeSeconds: _activeTripMovingSeconds,
-      averageSpeedKmh: avgSpeedKmh,
-      maxSpeedKmh: _maxSpeedKmh,
+      tripDistanceKm: 0.0,
+      tripDistanceMiles: 0.0,
+      movingTimeSeconds: 0,
+      averageSpeedKmh: 0.0,
+      maxSpeedKmh: 0.0,
+      currentSpeedKmh: 0.0,
+      currentSpeedMph: 0.0,
+      displaySpeedKmh: 0.0,
+      displaySpeedMph: 0.0,
+      isGpsLocked: false,
     );
 
-    // 2. Start Foreground Service
+    // 2. Keep lightweight sensors active (battery & compass for Compass sheet);
+    // GPS location stream & foreground service stay paused until Start is tapped.
+    _subscribeSensors();
+  }
+
+  Future<void> _startTrackingServices() async {
     await ForegroundServiceManager.instance.startService();
 
-    // 3. Subscribe to Sensors
-    _subscribeSensors();
-
-    // 4. Subscribe to GPS
+    _locationSubscription?.cancel();
     _subscribeLocation();
 
-    // 5. Start Moving Second Timer (increments moving time when speed > 1.5 km/h)
+    _movingSecondTimer?.cancel();
     _movingSecondTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (state.isRecordingTrip) {
-        if (!state.isTripPaused) {
-          _recordedTripSeconds++;
-          if (_isMoving) {
-            _activeTripMovingSeconds++;
-            _recordedTripMovingSeconds++;
-          }
-          final curTripKm = UnitConverter.metersToKm(_recordedTripMeters);
-          final curAvgSpeed = _recordedTripMovingSeconds > 0
-              ? curTripKm / (_recordedTripMovingSeconds / 3600.0)
-              : 0.0;
-
-          state = state.copyWith(
-            movingTimeSeconds: _activeTripMovingSeconds,
-            recordedTripSeconds: _recordedTripSeconds,
-            averageSpeedKmh: curAvgSpeed,
-          );
-        } else {
-          _recordedTripPauseSeconds++;
-        }
-      } else {
+      if (!state.isRecordingTrip) return;
+      if (!state.isTripPaused) {
+        _recordedTripSeconds++;
         if (_isMoving) {
           _activeTripMovingSeconds++;
-          final curTripKm = UnitConverter.metersToKm(_activeTripMeters);
-          final curAvgSpeed = _activeTripMovingSeconds > 0
-              ? curTripKm / (_activeTripMovingSeconds / 3600.0)
-              : 0.0;
-
-          state = state.copyWith(
-            movingTimeSeconds: _activeTripMovingSeconds,
-            averageSpeedKmh: curAvgSpeed,
-          );
+          _recordedTripMovingSeconds++;
         }
+        final curTripKm = UnitConverter.metersToKm(_recordedTripMeters);
+        final curAvgSpeed = _recordedTripMovingSeconds > 0
+            ? curTripKm / (_recordedTripMovingSeconds / 3600.0)
+            : 0.0;
+
+        state = state.copyWith(
+          movingTimeSeconds: _activeTripMovingSeconds,
+          recordedTripSeconds: _recordedTripSeconds,
+          averageSpeedKmh: curAvgSpeed,
+        );
+      } else {
+        _recordedTripPauseSeconds++;
       }
     });
 
-    // 6. Start 5-second persistence flush loop & notification update
+    _persistenceTimer?.cancel();
     _persistenceTimer =
         Timer.periodic(AppConstants.persistenceFlushInterval, (_) {
       _flushToDatabase();
       _updateForegroundNotification();
     });
 
-    // 7. Watchdog timer for GPS signal loss (> 3s without GPS update)
+    _watchdogTimer?.cancel();
     _watchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_lastGpsTimestamp != null) {
         final elapsed = DateTime.now().difference(_lastGpsTimestamp!).inSeconds;
@@ -198,6 +183,20 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
         }
       }
     });
+  }
+
+  Future<void> _stopTrackingServices() async {
+    await _locationSubscription?.cancel();
+    _locationSubscription = null;
+    _movingSecondTimer?.cancel();
+    _movingSecondTimer = null;
+    _persistenceTimer?.cancel();
+    _persistenceTimer = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _lastGpsTimestamp = null;
+    _isMoving = false;
+    await ForegroundServiceManager.instance.stopService();
   }
 
   void _subscribeLocation() {
@@ -414,6 +413,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       activeRoutePoints: List<RoutePoint>.unmodifiable(_activeRoutePoints),
       routeRevision: _routeRevision,
     );
+
+    await _startTrackingServices();
   }
 
   void togglePauseTripRecording() {
@@ -494,11 +495,17 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _currentSegmentIndex = 0;
     _routeRevision++;
     LocationService.instance.resetLastPosition();
+    await _stopTrackingServices();
     await _isar.resetTrip();
 
     state = state.copyWith(
       isRecordingTrip: false,
       isTripPaused: false,
+      isGpsLocked: false,
+      currentSpeedKmh: 0.0,
+      currentSpeedMph: 0.0,
+      displaySpeedKmh: 0.0,
+      displaySpeedMph: 0.0,
       recordingStartTime: null,
       tripDistanceKm: 0.0,
       tripDistanceMiles: 0.0,
@@ -531,11 +538,17 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _activeTripMovingSeconds = 0;
     _maxSpeedKmh = 0.0;
     LocationService.instance.resetLastPosition();
+    await _stopTrackingServices();
     await _isar.resetTrip();
 
     state = state.copyWith(
       isRecordingTrip: false,
       isTripPaused: false,
+      isGpsLocked: false,
+      currentSpeedKmh: 0.0,
+      currentSpeedMph: 0.0,
+      displaySpeedKmh: 0.0,
+      displaySpeedMph: 0.0,
       recordingStartTime: null,
       tripDistanceKm: 0.0,
       tripDistanceMiles: 0.0,

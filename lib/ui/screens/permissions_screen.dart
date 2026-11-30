@@ -103,8 +103,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: theme.cardBackgroundColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: theme.cardBorderColor),
+                    borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                    border: Border.fromBorderSide(theme.cardBorderSide),
                   ),
                   child: Column(
                     children: [
@@ -179,8 +179,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: theme.cardBackgroundColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: theme.cardBorderColor),
+                    borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                    border: Border.fromBorderSide(theme.cardBorderSide),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,8 +276,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: bannerColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: bannerColor.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.all(color: bannerColor.withValues(alpha: 0.25), width: 0.8),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

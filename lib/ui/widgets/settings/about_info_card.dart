@@ -18,8 +18,8 @@ class AboutInfoCard extends ConsumerWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: theme.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.cardBorderColor),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: Border.fromBorderSide(theme.cardBorderSide),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

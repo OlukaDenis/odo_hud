@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/hud_theme.dart';
+import '../../../providers/map_theme_provider.dart';
 import '../../../providers/speed_font_size_provider.dart';
 import '../../../providers/theme_provider.dart';
 import '../speed_skin_selection_sheet.dart';
 import 'color_customization_sheet.dart';
 import 'font_selection_sheet.dart';
+import 'map_theme_selection_sheet.dart';
 import 'speed_font_size_sheet.dart';
 import 'theme_selection_sheet.dart';
 
@@ -18,6 +20,7 @@ class AppearanceThemeCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(hudThemeProvider);
     final config = ref.watch(themeConfigProvider);
+    final mapTheme = ref.watch(mapThemeProvider);
     final fontScale = ref.watch(speedFontScaleProvider);
     final scaleNotifier = ref.read(speedFontScaleProvider.notifier);
 
@@ -29,8 +32,8 @@ class AppearanceThemeCard extends ConsumerWidget {
           color: theme.cardBackgroundColor,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: theme.cardBorderColor),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            side: theme.cardBorderSide,
           ),
           child: Column(
             children: [
@@ -90,6 +93,65 @@ class AppearanceThemeCard extends ConsumerWidget {
                   ],
                 ),
                 onTap: () => SpeedSkinSelectionSheet.show(context),
+              ),
+              Divider(color: theme.dividerColor, height: 1),
+
+              // Map Theme Selector Tile (Opens MapThemeSelectionSheet)
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.textColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    mapTheme.icon,
+                    color: theme.textColor,
+                    size: 20,
+                  ),
+                ),
+                title: Text(
+                  'Map Theme',
+                  style: TextStyle(
+                    color: theme.textColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  '${mapTheme.label} (Tap to change)',
+                  style: TextStyle(color: theme.subtitleColor, fontSize: 12),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.speedNormal.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        mapTheme.shortLabel,
+                        style: TextStyle(
+                          color: theme.speedNormal,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.subtitleColor,
+                      size: 20,
+                    ),
+                  ],
+                ),
+                onTap: () => MapThemeSelectionSheet.show(context),
               ),
               Divider(color: theme.dividerColor, height: 1),
 

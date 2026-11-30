@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:odo_hud/data/models/trip_record.dart';
+import 'package:odo_hud/models/map_theme_option.dart';
 import 'package:odo_hud/models/route_point.dart';
+import 'package:odo_hud/ui/screens/fullscreen_route_map_screen.dart';
 import 'package:odo_hud/ui/screens/trip_detail_screen.dart';
 
 void main() {
@@ -140,6 +142,72 @@ void main() {
       expect(find.text('Normal'), findsOneWidget);
       expect(find.text('Warn'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
+    });
+
+    testWidgets(
+        'FullscreenRouteMapScreen fills 100% of Scaffold height (no top squashing)',
+        (tester) async {
+      final now = DateTime(2026, 10, 5, 8, 30);
+      final trip = TripRecord()
+        ..id = 3
+        ..title = 'Full Viewport Check'
+        ..startTime = now
+        ..endTime = now.add(const Duration(minutes: 10))
+        ..distanceKm = 8.4
+        ..durationSeconds = 600
+        ..movingDurationSeconds = 600
+        ..avgSpeedKmh = 50.4
+        ..topSpeedKmh = 78.0
+        ..isCompleted = true;
+
+      trip.routePoints = [
+        RoutePoint(
+          latitude: 37.7749,
+          longitude: -122.4194,
+          speedKmh: 50.0,
+          timestampMs: now.millisecondsSinceEpoch,
+        ),
+        RoutePoint(
+          latitude: 37.7850,
+          longitude: -122.4094,
+          speedKmh: 70.0,
+          timestampMs: now.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: FullscreenRouteMapScreen(
+              trip: trip,
+              mapBuilderOverride: (_) => Container(
+                key: const Key('mock_fullscreen_route_map'),
+                color: Colors.black,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final scaffoldSize = tester.getSize(find.byType(Scaffold));
+      final mapSize =
+          tester.getSize(find.byKey(const Key('mock_fullscreen_route_map')));
+
+      expect(mapSize.width, equals(scaffoldSize.width));
+      expect(mapSize.height, equals(scaffoldSize.height));
+      expect(find.text('Full Viewport Check'), findsOneWidget);
+    });
+
+    test('MapThemeOption defaults to light and parses all 6 themes', () {
+      expect(MapThemeOption.fromString(null), MapThemeOption.light);
+      expect(MapThemeOption.fromString('light'), MapThemeOption.light);
+      expect(MapThemeOption.fromString('dark'), MapThemeOption.dark);
+      expect(MapThemeOption.fromString('standard'), MapThemeOption.standard);
+      expect(MapThemeOption.fromString('satellite'), MapThemeOption.satellite);
+      expect(MapThemeOption.fromString('hybrid'), MapThemeOption.hybrid);
+      expect(MapThemeOption.fromString('terrain'), MapThemeOption.terrain);
+      expect(MapThemeOption.light.isLightBackground, isTrue);
+      expect(MapThemeOption.dark.isLightBackground, isFalse);
     });
   });
 }

@@ -3,13 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../core/constants/map_styles.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/route_polyline_builder.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../data/models/trip_record.dart';
 import '../../models/route_point.dart';
+import '../../providers/map_theme_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../widgets/settings/map_theme_selection_sheet.dart';
 import '../widgets/trip_route_map_card.dart';
 
 /// Fullscreen interactive route inspection screen launched from [TripDetailScreen].
@@ -32,7 +33,6 @@ class _FullscreenRouteMapScreenState
     extends ConsumerState<FullscreenRouteMapScreen> {
   GoogleMapController? _controller;
   late final List<RoutePoint> _points;
-  bool _isSatellite = false;
 
   @override
   void initState() {
@@ -68,11 +68,13 @@ class _FullscreenRouteMapScreenState
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(hudThemeProvider);
+    final mapTheme = ref.watch(mapThemeProvider);
     final isMetric = theme.isMetric;
 
     final polylines = RoutePolylineBuilder.buildPolylines(
       points: _points,
       theme: theme,
+      isLightMap: mapTheme.isLightBackground,
       width: 6,
       idPrefix: 'fullscreen_route',
     );
@@ -80,9 +82,6 @@ class _FullscreenRouteMapScreenState
     final initialTarget = _points.isNotEmpty
         ? LatLng(_points.first.latitude, _points.first.longitude)
         : const LatLng(0.0, 0.0);
-    final mapStyle = _isSatellite
-        ? null
-        : (theme.isDarkMode ? MapStyles.amoledDark : MapStyles.cleanLight);
 
     final dist = isMetric
         ? '${widget.trip.distanceKm.toStringAsFixed(2)} km'
@@ -101,171 +100,179 @@ class _FullscreenRouteMapScreenState
 
     return Scaffold(
       backgroundColor: theme.backgroundColor,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: widget.mapBuilderOverride != null
-                ? widget.mapBuilderOverride!(context)
-                : GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: initialTarget,
-                      zoom: 14.5,
+      body: SizedBox.expand(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Full-bleed edge-to-edge map
+            Positioned.fill(
+              child: widget.mapBuilderOverride != null
+                  ? widget.mapBuilderOverride!(context)
+                  : GoogleMap(
+                      initialCameraPosition: CameraPosition(
+                        target: initialTarget,
+                        zoom: 14.5,
+                      ),
+                      style: mapTheme.mapStyleJson,
+                      mapType: mapTheme.mapType,
+                      myLocationEnabled: false,
+                      myLocationButtonEnabled: false,
+                      zoomControlsEnabled: false,
+                      compassEnabled: true,
+                      mapToolbarEnabled: false,
+                      polylines: polylines,
+                      markers: markers,
+                      onMapCreated: (controller) {
+                        _controller = controller;
+                        _fitRouteBounds();
+                      },
                     ),
-                    style: mapStyle,
-                    mapType: _isSatellite ? MapType.hybrid : MapType.normal,
-                    myLocationEnabled: false,
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    compassEnabled: true,
-                    mapToolbarEnabled: false,
-                    polylines: polylines,
-                    markers: markers,
-                    onMapCreated: (controller) {
-                      _controller = controller;
-                      _fitRouteBounds();
-                    },
-                  ),
-          ),
+            ),
 
-          // Top SafeArea Bar: Back + Title on Left, Fit & Layer Controls on Right
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildControlButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    tooltip: 'Back',
-                    theme: theme,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.of(context).pop();
-                    },
+            // Top SafeArea Header (explicitly Positioned so Stack stays full-screen)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildControlButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        tooltip: 'Back',
+                        theme: theme,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            color: (theme.isDarkMode
+                                    ? const Color(0xFF0D1016)
+                                    : Colors.white)
+                                .withValues(alpha: 0.92),
+                            borderRadius:
+                                BorderRadius.circular(HudTheme.cardRadius),
+                            border: Border.fromBorderSide(theme.cardBorderSide),
+                          ),
+                          child: Text(
+                            widget.trip.title.isEmpty
+                                ? 'Recorded Ride'
+                                : widget.trip.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.getTelemetryTextStyle(
+                              fontSize: 14,
+                              color: theme.textColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildControlButton(
+                            icon: Icons.fit_screen_rounded,
+                            tooltip: 'Fit Entire Route',
+                            theme: theme,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              _fitRouteBounds();
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          _buildControlButton(
+                            icon: mapTheme.icon,
+                            tooltip: 'Map Theme (${mapTheme.label})',
+                            theme: theme,
+                            onTap: () => MapThemeSelectionSheet.show(context),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.centerLeft,
+                ),
+              ),
+            ),
+
+            // Bottom Floating Summary Footer
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RouteSpeedLegendPill(
+                      theme: theme,
+                      isMetric: isMetric,
+                      isLightMap: mapTheme.isLightBackground,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: (theme.isDarkMode
                                 ? const Color(0xFF0D1016)
                                 : Colors.white)
-                            .withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.cardBorderColor),
-                      ),
-                      child: Text(
-                        widget.trip.title.isEmpty
-                            ? 'Recorded Ride'
-                            : widget.trip.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.getTelemetryTextStyle(
-                          fontSize: 14,
-                          color: theme.textColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildControlButton(
-                        icon: Icons.fit_screen_rounded,
-                        tooltip: 'Fit Entire Route',
-                        theme: theme,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          _fitRouteBounds();
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _buildControlButton(
-                        icon: _isSatellite
-                            ? Icons.satellite_alt_rounded
-                            : Icons.layers_outlined,
-                        tooltip: _isSatellite
-                            ? 'Satellite View'
-                            : 'Standard Map',
-                        theme: theme,
-                        isActive: _isSatellite,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _isSatellite = !_isSatellite);
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Bottom Floating Summary Footer
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RouteSpeedLegendPill(theme: theme, isMetric: isMetric),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (theme.isDarkMode
-                              ? const Color(0xFF0D1016)
-                              : Colors.white)
-                          .withValues(alpha: 0.94),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: theme.cardBorderColor),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildFooterStat(
-                            'DISTANCE',
-                            dist,
-                            theme,
-                            highlight: true,
+                            .withValues(alpha: 0.94),
+                        borderRadius:
+                            BorderRadius.circular(HudTheme.cardRadius),
+                        border: Border.fromBorderSide(theme.cardBorderSide),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                        Expanded(
-                          child: _buildFooterStat('TIME', duration, theme),
-                        ),
-                        Expanded(
-                          child: _buildFooterStat('AVG', avgSpeed, theme),
-                        ),
-                        Expanded(
-                          child: _buildFooterStat('PEAK', topSpeed, theme),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _buildFooterStat(
+                              'DISTANCE',
+                              dist,
+                              theme,
+                              highlight: true,
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildFooterStat('TIME', duration, theme),
+                          ),
+                          Expanded(
+                            child: _buildFooterStat('AVG', avgSpeed, theme),
+                          ),
+                          Expanded(
+                            child: _buildFooterStat('PEAK', topSpeed, theme),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -275,7 +282,6 @@ class _FullscreenRouteMapScreenState
     required String tooltip,
     required HudTheme theme,
     required VoidCallback onTap,
-    bool isActive = false,
   }) {
     return Tooltip(
       message: tooltip,
@@ -283,21 +289,18 @@ class _FullscreenRouteMapScreenState
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
           child: Ink(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
               color: (theme.isDarkMode ? const Color(0xFF0D1016) : Colors.white)
                   .withValues(alpha: 0.92),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isActive ? theme.speedNormal : theme.cardBorderColor,
-                width: 1.2,
-              ),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              border: Border.fromBorderSide(theme.cardBorderSide),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
+                  color: Colors.black.withValues(alpha: 0.22),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -306,7 +309,7 @@ class _FullscreenRouteMapScreenState
             child: Icon(
               icon,
               size: 19,
-              color: isActive ? theme.speedNormal : theme.textColor,
+              color: theme.textColor,
             ),
           ),
         ),

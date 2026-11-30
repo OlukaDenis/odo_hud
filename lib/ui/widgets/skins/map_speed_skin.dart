@@ -5,17 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/map_styles.dart';
 import '../../../core/theme/hud_theme.dart';
 import '../../../core/utils/route_polyline_builder.dart';
+import '../../../models/map_theme_option.dart';
 import '../../../models/telemetry_state.dart';
+import '../../../providers/map_theme_provider.dart';
 import '../../../providers/telemetry_provider.dart';
+import '../settings/map_theme_selection_sheet.dart';
 
 /// 4th Speedometer Skin: Live Google Maps Navigation View.
 ///
-/// Renders an AMOLED Dark / Light styled Google Map with real-time speed-colored
-/// route polylines, a floating high-contrast speed pill, and 44×44 tactile map
-/// controls (3D Heading-Up / 2D North-Up, Map Layer, and Auto-Follow Recenter).
+/// Defaults to North-Up (fixed bearing 0°) and Light map theme (adjustable in
+/// Settings or via the bottom-right layer button). Renders an enlarged
+/// bottom-left Speed Pill and bottom-right map controls for thumb ergonomics.
 class MapSpeedSkin extends ConsumerStatefulWidget {
   final double currentSpeed;
   final double speedKmh;
@@ -41,21 +43,26 @@ class MapSpeedSkin extends ConsumerStatefulWidget {
 class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
   static const LatLng _fallbackCenter = LatLng(0.0, 0.0);
 
+  /// Minimum vehicle speed (km/h) before Heading-Up mode rotates camera bearing.
+  static const double _minBearingRotationSpeedKmh = 5.0;
+
+  /// Minimum angular delta (degrees) to animate a bearing update in Heading-Up mode.
+  static const double _minBearingDeltaDegrees = 8.0;
+
   GoogleMapController? _mapController;
   bool _isAutoFollowing = true;
-  bool _isHeadingUp = true;
-  bool _isSatellite = false;
+  bool _isHeadingUp = false; // Default North-Up so map never spins erratically
   bool _isProgrammaticMove = false;
   Timer? _programmaticResetTimer;
 
-  // Memoized polylines to avoid recomputation on unrelated ticks
+  // Memoized polylines
   Set<Polyline> _cachedPolylines = const {};
   int _lastRouteRevision = -1;
   int _lastThemeSignature = -1;
 
   double _lastCameraLat = 0.0;
   double _lastCameraLng = 0.0;
-  double _lastCameraHeading = 0.0;
+  double _lastCameraBearing = 0.0;
 
   @override
   void dispose() {
@@ -64,8 +71,9 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     super.dispose();
   }
 
-  int _computeThemeSignature(HudTheme theme) {
+  int _computeThemeSignature(HudTheme theme, MapThemeOption mapTheme) {
     return Object.hash(
+      mapTheme,
       theme.isDarkMode,
       theme.speedNormal.toARGB32(),
       theme.speedWarning.toARGB32(),
@@ -75,8 +83,12 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     );
   }
 
-  void _syncPolylines(TelemetryState telemetry, HudTheme theme) {
-    final themeSig = _computeThemeSignature(theme);
+  void _syncPolylines(
+    TelemetryState telemetry,
+    HudTheme theme,
+    MapThemeOption mapTheme,
+  ) {
+    final themeSig = _computeThemeSignature(theme, mapTheme);
     if (telemetry.routeRevision == _lastRouteRevision &&
         themeSig == _lastThemeSignature) {
       return;
@@ -86,6 +98,7 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     _cachedPolylines = RoutePolylineBuilder.buildPolylines(
       points: telemetry.activeRoutePoints,
       theme: theme,
+      isLightMap: mapTheme.isLightBackground,
       width: 6,
       idPrefix: 'live_route',
     );
@@ -109,26 +122,47 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     return markers;
   }
 
+  double _shortestAngleDiff(double a, double b) {
+    return (((a - b + 540.0) % 360.0) - 180.0).abs();
+  }
+
   Future<void> _animateCameraToUser(
     double lat,
     double lng,
-    double heading, {
+    double heading,
+    double speedKmh, {
     bool force = false,
   }) async {
     final controller = _mapController;
     if (controller == null) return;
     if (lat == 0.0 && lng == 0.0) return;
 
-    if (!force &&
-        (lat - _lastCameraLat).abs() < 0.00001 &&
-        (lng - _lastCameraLng).abs() < 0.00001 &&
-        (!_isHeadingUp || (heading - _lastCameraHeading).abs() < 2.0)) {
+    // Determine target bearing cleanly:
+    // - In North-Up mode: strictly 0° (never rotates)
+    // - In Heading-Up mode: only rotate when actually moving >= 5 km/h
+    //   and heading shifted by >= 8° to eliminate jitter/spinning.
+    double targetBearing = 0.0;
+    if (_isHeadingUp) {
+      if (speedKmh >= _minBearingRotationSpeedKmh &&
+          (force || _shortestAngleDiff(heading, _lastCameraBearing) >= _minBearingDeltaDegrees)) {
+        targetBearing = heading;
+      } else {
+        targetBearing = _lastCameraBearing;
+      }
+    }
+
+    final movedEnough = (lat - _lastCameraLat).abs() >= 0.00001 ||
+        (lng - _lastCameraLng).abs() >= 0.00001;
+    final rotatedEnough =
+        _shortestAngleDiff(targetBearing, _lastCameraBearing) >= 1.0;
+
+    if (!force && !movedEnough && !rotatedEnough) {
       return;
     }
 
     _lastCameraLat = lat;
     _lastCameraLng = lng;
-    _lastCameraHeading = heading;
+    _lastCameraBearing = targetBearing;
 
     _isProgrammaticMove = true;
     _programmaticResetTimer?.cancel();
@@ -141,9 +175,9 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         CameraUpdate.newCameraPosition(
           CameraPosition(
             target: LatLng(lat, lng),
-            zoom: _isHeadingUp ? 17.2 : 16.2,
-            tilt: _isHeadingUp ? 45.0 : 0.0,
-            bearing: _isHeadingUp ? heading : 0.0,
+            zoom: _isHeadingUp ? 17.0 : 16.2,
+            tilt: _isHeadingUp ? 40.0 : 0.0,
+            bearing: targetBearing,
           ),
         ),
       );
@@ -162,6 +196,7 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         telemetry.latitude,
         telemetry.longitude,
         telemetry.headingDegrees,
+        telemetry.currentSpeedKmh,
         force: true,
       );
     }
@@ -171,6 +206,9 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     HapticFeedback.selectionClick();
     setState(() {
       _isHeadingUp = !_isHeadingUp;
+      if (!_isHeadingUp) {
+        _lastCameraBearing = 0.0;
+      }
       _isAutoFollowing = true;
     });
     if (telemetry.latitude != 0.0 || telemetry.longitude != 0.0) {
@@ -178,26 +216,20 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         telemetry.latitude,
         telemetry.longitude,
         telemetry.headingDegrees,
+        telemetry.currentSpeedKmh,
         force: true,
       );
     }
   }
 
-  void _toggleMapLayer() {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _isSatellite = !_isSatellite;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final telemetry = ref.watch(telemetryProvider);
+    final mapTheme = ref.watch(mapThemeProvider);
     final theme = widget.theme;
 
-    _syncPolylines(telemetry, theme);
+    _syncPolylines(telemetry, theme, mapTheme);
 
-    // Follow GPS updates smoothly when auto-follow is engaged
     if (_isAutoFollowing &&
         telemetry.isGpsLocked &&
         (telemetry.latitude != 0.0 || telemetry.longitude != 0.0)) {
@@ -207,6 +239,7 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
             telemetry.latitude,
             telemetry.longitude,
             telemetry.headingDegrees,
+            telemetry.currentSpeedKmh,
           );
         }
       });
@@ -217,18 +250,13 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     final initialTarget = hasValidCoords
         ? LatLng(telemetry.latitude, telemetry.longitude)
         : _fallbackCenter;
-    final mapStyle = _isSatellite
-        ? null
-        : (theme.isDarkMode ? MapStyles.amoledDark : MapStyles.cleanLight);
 
     final speedColor = theme.getSpeedColor(widget.speedKmh);
     final speedText = widget.currentSpeed.round().toString();
     final unitText = widget.isMetric ? 'KM/H' : 'MPH';
 
-    // Counter-mirror native GoogleMap when HUD Mirror Mode is active so street
-    // labels remain readable and platform views render cleanly.
     Widget mapContent = ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
       child: Stack(
         children: [
           Positioned.fill(
@@ -237,13 +265,13 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                 : GoogleMap(
                     initialCameraPosition: CameraPosition(
                       target: initialTarget,
-                      zoom: hasValidCoords ? 17.0 : 2.0,
-                      tilt: _isHeadingUp ? 45.0 : 0.0,
-                      bearing: _isHeadingUp ? telemetry.headingDegrees : 0.0,
+                      zoom: hasValidCoords ? 16.2 : 2.0,
+                      tilt: 0.0,
+                      bearing: 0.0,
                     ),
-                    style: mapStyle,
-                    mapType: _isSatellite ? MapType.hybrid : MapType.normal,
-                    myLocationEnabled: true,
+                    style: mapTheme.mapStyleJson,
+                    mapType: mapTheme.mapType,
+                    myLocationEnabled: telemetry.isRecordingTrip,
                     myLocationButtonEnabled: false,
                     compassEnabled: false,
                     zoomControlsEnabled: false,
@@ -259,6 +287,7 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                           telemetry.latitude,
                           telemetry.longitude,
                           telemetry.headingDegrees,
+                          telemetry.currentSpeedKmh,
                           force: true,
                         );
                       }
@@ -273,7 +302,7 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                   ),
           ),
 
-          // Waiting for GPS overlay chip (when no fix yet)
+          // Status Pill when idle or waiting for initial GPS lock
           if (!hasValidCoords)
             Center(
               child: Container(
@@ -283,77 +312,88 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                 ),
                 decoration: BoxDecoration(
                   color: theme.cardBackgroundColor.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: theme.cardBorderColor),
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                  border: Border.fromBorderSide(theme.cardBorderSide),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.gpsSearching,
+                    if (telemetry.isRecordingTrip) ...[
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.gpsSearching,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Acquiring GPS location...',
-                      style: theme.getTelemetryTextStyle(
-                        fontSize: 12,
-                        color: theme.textColor,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 8),
+                      Text(
+                        'Acquiring GPS location...',
+                        style: theme.getTelemetryTextStyle(
+                          fontSize: 12,
+                          color: theme.textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    ] else ...[
+                      Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 16,
+                        color: theme.subtitleColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Tap Start to track route',
+                        style: theme.getTelemetryTextStyle(
+                          fontSize: 12,
+                          color: theme.textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
 
-          // Top-Left: High-contrast Floating Speed Pill
+          // Bottom-Left: Enlarged High-Contrast Floating Speed Pill
           Positioned(
-            top: 10,
+            bottom: 10,
             left: 10,
             child: _buildSpeedPill(
               speedText: speedText,
               unitText: unitText,
               speedColor: speedColor,
-              isRecording: telemetry.isRecordingTrip,
-              isPaused: telemetry.isTripPaused,
               theme: theme,
             ),
           ),
 
-          // Top-Right: Floating Map Controls (44×44 touch targets, 8dp rhythm)
+          // Bottom-Right: Map Controls stacked upward from the bottom
           Positioned(
-            top: 10,
+            bottom: 10,
             right: 10,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildMapControlButton(
+                  icon: mapTheme.icon,
+                  tooltip: 'Map Theme (${mapTheme.label})',
+                  isActive: false,
+                  theme: theme,
+                  onTap: () => MapThemeSelectionSheet.show(context),
+                ),
+                const SizedBox(height: 8),
+                _buildMapControlButton(
                   icon: _isHeadingUp
                       ? Icons.navigation_rounded
                       : Icons.explore_outlined,
                   tooltip: _isHeadingUp
-                      ? '3D Heading-Up (Tap for North-Up)'
-                      : '2D North-Up (Tap for Heading-Up)',
+                      ? 'Heading-Up Active (Tap for North-Up)'
+                      : 'North-Up Locked (Tap for Heading-Up)',
                   isActive: _isHeadingUp,
                   theme: theme,
                   onTap: () => _toggleHeadingMode(telemetry),
-                ),
-                const SizedBox(height: 8),
-                _buildMapControlButton(
-                  icon: _isSatellite
-                      ? Icons.satellite_alt_rounded
-                      : Icons.layers_outlined,
-                  tooltip: _isSatellite
-                      ? 'Satellite View (Tap for Standard)'
-                      : 'Standard Map (Tap for Satellite)',
-                  isActive: _isSatellite,
-                  theme: theme,
-                  onTap: _toggleMapLayer,
                 ),
                 const SizedBox(height: 8),
                 _buildMapControlButton(
@@ -387,11 +427,8 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: theme.cardBorderColor.withValues(alpha: 0.7),
-            width: 1.2,
-          ),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+          border: Border.fromBorderSide(theme.cardBorderSide),
         ),
         child: mapContent,
       ),
@@ -402,8 +439,6 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     required String speedText,
     required String unitText,
     required Color speedColor,
-    required bool isRecording,
-    required bool isPaused,
     required HudTheme theme,
   }) {
     final pillBg = theme.isDarkMode
@@ -411,17 +446,14 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         : Colors.white.withValues(alpha: 0.94);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(
         color: pillBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: speedColor.withValues(alpha: 0.45),
-          width: 1.4,
-        ),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
+            color: Colors.black.withValues(alpha: 0.28),
             blurRadius: 12,
             offset: const Offset(0, 3),
           ),
@@ -436,55 +468,19 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
             speedText,
             style: theme
                 .getSpeedTextStyle(
-                  fontSize: 34,
+                  fontSize: 50,
                   color: speedColor,
                 )
                 .copyWith(height: 1.0, letterSpacing: 0.5),
           ),
-          const SizedBox(width: 6),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                unitText,
-                style: theme.getTelemetryTextStyle(
-                  fontSize: 10,
-                  color: theme.textColor.withValues(alpha: 0.8),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (isRecording) ...[
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isPaused
-                            ? AppColors.warningAmber
-                            : AppColors.criticalRed,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      isPaused ? 'PAUSED' : 'REC',
-                      style: TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w800,
-                        color: isPaused
-                            ? AppColors.warningAmber
-                            : AppColors.criticalRed,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
+          const SizedBox(width: 8),
+          Text(
+            unitText,
+            style: theme.getTelemetryTextStyle(
+              fontSize: 12,
+              color: theme.textColor.withValues(alpha: 0.8),
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
@@ -510,9 +506,6 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
             ? Colors.white
             : Colors.black)
         : (isActive ? theme.speedNormal : theme.textColor);
-    final borderColor = highlightAccent || isActive
-        ? theme.speedNormal.withValues(alpha: 0.65)
-        : theme.cardBorderColor;
 
     return Tooltip(
       message: tooltip,
@@ -520,23 +513,28 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
           child: Ink(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: borderColor, width: 1.2),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              border: highlightAccent || isActive
+                  ? Border.all(
+                      color: theme.speedNormal.withValues(alpha: 0.55),
+                      width: 0.9,
+                    )
+                  : Border.fromBorderSide(theme.cardBorderSide),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
+                  color: Colors.black.withValues(alpha: 0.22),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
               ],
             ),
-            child: Icon(icon, size: 20, color: fg),
+            child: Icon(icon, size: 19, color: fg),
           ),
         ),
       ),

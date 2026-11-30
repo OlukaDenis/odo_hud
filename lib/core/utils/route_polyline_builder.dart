@@ -20,16 +20,20 @@ class RoutePolylineBuilder {
     return SpeedTier.normal;
   }
 
-  static Color colorForTier(SpeedTier tier, HudTheme theme) {
+  static Color colorForTier(
+    SpeedTier tier,
+    HudTheme theme, {
+    bool? isLightMap,
+  }) {
     switch (tier) {
       case SpeedTier.critical:
         return theme.speedCritical;
       case SpeedTier.warning:
         return theme.speedWarning;
       case SpeedTier.normal:
+        final lightSurface = isLightMap ?? !theme.isDarkMode;
         // Ensure white speedNormal remains clearly visible on light maps
-        if (!theme.isDarkMode &&
-            theme.speedNormal.computeLuminance() > 0.78) {
+        if (lightSurface && theme.speedNormal.computeLuminance() > 0.78) {
           return const Color(0xFF028AC4);
         }
         return theme.speedNormal;
@@ -42,6 +46,7 @@ class RoutePolylineBuilder {
   static Set<Polyline> buildPolylines({
     required List<RoutePoint> points,
     required HudTheme theme,
+    bool? isLightMap,
     int width = 6,
     String idPrefix = 'route',
   }) {
@@ -62,7 +67,7 @@ class RoutePolylineBuilder {
           Polyline(
             polylineId: PolylineId('${idPrefix}_${polylineCounter++}'),
             points: List<LatLng>.unmodifiable(currentCoords),
-            color: colorForTier(currentTier, theme),
+            color: colorForTier(currentTier, theme, isLightMap: isLightMap),
             width: width,
             startCap: Cap.roundCap,
             endCap: Cap.roundCap,
