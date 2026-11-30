@@ -6,7 +6,6 @@ import 'package:odo_hud/data/models/theme_config_record.dart';
 import 'package:odo_hud/models/telemetry_state.dart';
 import 'package:odo_hud/providers/telemetry_provider.dart';
 import 'package:odo_hud/providers/theme_provider.dart';
-import 'package:odo_hud/ui/widgets/compass/compass_bottom_sheet.dart';
 import 'package:odo_hud/ui/widgets/compass/compass_card.dart';
 import 'package:odo_hud/ui/widgets/compass/compass_dial.dart';
 

@@ -78,7 +78,11 @@ android {
     buildTypes {
         release {
             val releaseSigningConfig = signingConfigs.getByName("release")
-            signingConfig = if (releaseSigningConfig.storeFile?.exists() == true) {
+            val hasReleaseKeystore = releaseSigningConfig.storeFile?.exists() == true
+            if (!hasReleaseKeystore && System.getenv("CI") == "true") {
+                throw GradleException("Release keystore is required for CI release builds.")
+            }
+            signingConfig = if (hasReleaseKeystore) {
                 releaseSigningConfig
             } else {
                 signingConfigs.getByName("debug")

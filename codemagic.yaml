@@ -1,0 +1,71 @@
+workflows:
+  android-firebase-distribution:
+    name: Android APK -> Firebase App Distribution
+    max_build_duration: 60
+    instance_type: linux_x2
+
+    environment:
+      groups:
+        - android_firebase_release
+      flutter: stable
+      java: 17
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+
+    scripts:
+      - name: Validate required CI secrets
+        script: |
+          for var in KEYSTORE_BASE64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS MAPS_API_KEY FIREBASE_SERVICE_ACCOUNT FIREBASE_ANDROID_APP_ID; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Required environment variable '$var' is not set."
+              exit 1
+            fi
+          done
+
+      - name: Set up local.properties
+        script: |
+          # Keep local.properties minimal so MAPS_API_KEY falls back to System.getenv("MAPS_API_KEY")
+          echo "flutter.sdk=$HOME/programs/flutter" > "$CM_BUILD_DIR/android/local.properties"
+
+      - name: Decode Android keystore
+        script: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$CM_BUILD_DIR/android/app/odoHud.jks"
+
+      - name: Get Flutter packages
+        script: |
+          flutter pub get
+
+      - name: Analyze and run tests
+        script: |
+          flutter analyze
+          flutter test
+
+      - name: Generate release notes
+        script: |
+          git log -n 5 --pretty=format:"- %s (%h)" > "$CM_BUILD_DIR/release_notes.txt"
+
+      - name: Build release APK
+        script: |
+          export KEYSTORE_PATH="$CM_BUILD_DIR/android/app/odoHud.jks"
+
+          flutter build apk --release \
+            --build-number="$((14 + PROJECT_BUILD_NUMBER))" \
+            --android-project-arg="-Dorg.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G"
+
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk
+
+    publishing:
+      firebase:
+        firebase_service_account: $FIREBASE_SERVICE_ACCOUNT
+        android:
+          app_id: $FIREBASE_ANDROID_APP_ID
+          groups:
+            - odohud-testers
+          artifact_type: apk
