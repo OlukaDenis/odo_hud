@@ -6,6 +6,17 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      bump_type:
+        description: "Version bump type to apply before building"
+        required: false
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - build
+          - minor
+          - major
+          - none
       tester_groups:
         description: "Firebase App Distribution tester group alias(es), comma-separated"
         required: false
@@ -49,6 +60,8 @@ jobs:
     name: Build & Deploy APK to Firebase
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -95,6 +108,30 @@ jobs:
       - name: Get Flutter packages
         run: flutter pub get
 
+      - name: Bump version
+        id: bump
+        env:
+          BUMP_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump_type || 'patch' }}
+        run: |
+          if [ "$BUMP_TYPE" = "none" ]; then
+            echo "Skipping version bump (bump_type=none)."
+          elif [ "${{ github.event_name }}" = "push" ] && git rev-parse --verify HEAD~1 >/dev/null 2>&1 && git diff --unified=0 HEAD~1 HEAD -- pubspec.yaml | grep -qE '^[+-]version:'; then
+            echo "pubspec.yaml version was already bumped in this commit. Skipping auto-bump."
+          else
+            dart run tool/bump_version.dart "$BUMP_TYPE"
+            NEW_VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pubspec.yaml
+            git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+          APP_VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          SAFE_VERSION="${APP_VERSION//+/-}"
+          echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "safe_version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved app version: $APP_VERSION"
+
       - name: Build release APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/android/app/odoHud.jks
@@ -103,10 +140,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
-          BUILD_NUMBER=$((14 + ${{ github.run_number }}))
-          echo "Building release APK with build-number=$BUILD_NUMBER"
+          echo "Building release APK for version ${{ steps.bump.outputs.version }}"
           flutter build apk --release \
-            --build-number="$BUILD_NUMBER" \
             --android-project-arg="-Dorg.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G"
 
       - name: Prepare release notes
@@ -123,7 +158,7 @@ jobs:
       - name: Upload APK artifact backup
         uses: actions/upload-artifact@v4
         with:
-          name: odo-hud-release-apk-${{ github.run_number }}
+          name: odo-hud-release-apk-${{ steps.bump.outputs.safe_version }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 

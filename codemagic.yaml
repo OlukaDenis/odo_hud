@@ -50,12 +50,19 @@ workflows:
         script: |
           git log -n 5 --pretty=format:"- %s (%h)" > "$CM_BUILD_DIR/release_notes.txt"
 
+      - name: Bump version
+        script: |
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1 && git diff --unified=0 HEAD~1 HEAD -- pubspec.yaml | grep -qE '^[+-]version:'; then
+            echo "pubspec.yaml version was already bumped in this commit. Skipping auto-bump."
+          else
+            dart run tool/bump_version.dart patch
+          fi
+
       - name: Build release APK
         script: |
           export KEYSTORE_PATH="$CM_BUILD_DIR/android/app/odoHud.jks"
 
           flutter build apk --release \
-            --build-number="$((14 + PROJECT_BUILD_NUMBER))" \
             --android-project-arg="-Dorg.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G"
 
     artifacts:
