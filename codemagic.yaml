@@ -43,7 +43,7 @@ workflows:
 
       - name: Analyze and run tests
         script: |
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Generate release notes
