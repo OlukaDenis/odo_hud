@@ -26,7 +26,7 @@ val mapsApiKey: String = localProperties.getProperty("MAPS_API_KEY")
 
 android {
     namespace = "com.dennytech.odohud"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
