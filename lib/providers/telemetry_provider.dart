@@ -5,16 +5,16 @@ import '../core/utils/route_point_filter.dart';
 import '../core/utils/unit_converter.dart';
 import '../data/database/isar_service.dart';
 import '../data/models/telemetry_record.dart';
-import '../data/models/theme_config_record.dart';
 import '../data/models/trip_record.dart';
+import '../models/ride_mode.dart';
 import '../models/route_point.dart';
 import '../models/speed_calibration_config.dart';
 import '../models/telemetry_state.dart';
 import '../services/foreground_service.dart';
 import '../services/location_service.dart';
 import '../services/sensor_service.dart';
+import 'ride_mode_provider.dart';
 import 'speed_calibration_provider.dart';
-import 'theme_provider.dart';
 
 final isarServiceProvider = Provider<IsarService>((ref) {
   return IsarService.instance;
@@ -32,16 +32,10 @@ final telemetryProvider =
     notifier.updateCalibration(next);
   });
 
-  final initialTheme = ref.read(themeConfigProvider);
-  notifier.updateSpeedThresholds(
-    warningKmh: initialTheme.warningThresholdKmh,
-    criticalKmh: initialTheme.criticalThresholdKmh,
-  );
-  ref.listen<ThemeConfigRecord>(themeConfigProvider, (prev, next) {
-    notifier.updateSpeedThresholds(
-      warningKmh: next.warningThresholdKmh,
-      criticalKmh: next.criticalThresholdKmh,
-    );
+  final initialRideMode = ref.read(rideModeProvider);
+  notifier.updateRideMode(initialRideMode);
+  ref.listen<RideModeState>(rideModeProvider, (prev, next) {
+    notifier.updateRideMode(next);
   });
 
   return notifier;
@@ -79,11 +73,18 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
 
   double _warningThresholdKmh = 100.0;
   double _criticalThresholdKmh = 130.0;
+  RideMode _activeRideMode = RideMode.car;
 
   SpeedCalibrationConfig _calibration = SpeedCalibrationConfig.gpsTrue;
 
   TelemetryNotifier(this._isar) : super(const TelemetryState()) {
     _initialize();
+  }
+
+  void updateRideMode(RideModeState rideModeState) {
+    _activeRideMode = rideModeState.activeMode;
+    _warningThresholdKmh = rideModeState.activeProfile.warningThresholdKmh;
+    _criticalThresholdKmh = rideModeState.activeProfile.criticalThresholdKmh;
   }
 
   void updateSpeedThresholds({
@@ -474,6 +475,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       ..topSpeedKmh = topSpeed
       ..avgSpeedKmh = avgSpeed
       ..title = _generateHumanTripTitle(start)
+      ..rideMode = _activeRideMode.name
       ..isCompleted = true;
     trip.events = List.from(_tripEvents);
     trip.routePoints = List.from(_activeRoutePoints);

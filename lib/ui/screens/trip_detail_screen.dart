@@ -340,15 +340,34 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(Icons.calendar_today_rounded,
+              Icon(_trip.resolvedRideMode.icon,
                   size: 14, color: theme.subtitleColor),
               const SizedBox(width: 6),
               Text(
-                dateStr,
+                _trip.resolvedRideMode.label,
                 style: TextStyle(
-                  fontSize: 13,
-                  color: theme.subtitleColor,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 12.5,
+                  color: theme.textColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '  ·  ',
+                style: TextStyle(color: theme.subtitleColor),
+              ),
+              Icon(Icons.calendar_today_rounded,
+                  size: 13, color: theme.subtitleColor),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  dateStr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: theme.subtitleColor,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],

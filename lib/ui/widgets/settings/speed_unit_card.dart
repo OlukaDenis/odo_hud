@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/hud_theme.dart';
+import '../../../providers/ride_mode_provider.dart';
 import '../../../providers/theme_provider.dart';
 import 'distance_unit_selection_sheet.dart';
 import 'max_speed_selection_sheet.dart';
@@ -14,6 +15,7 @@ class SpeedUnitCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(hudThemeProvider);
     final config = ref.watch(themeConfigProvider);
+    final activeRideMode = ref.watch(rideModeProvider).activeMode;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +114,7 @@ class SpeedUnitCard extends ConsumerWidget {
                   ),
                 ),
                 subtitle: Text(
-                  '${theme.activeMaxGaugeSpeed.toInt()} ${theme.isMetric ? "km/h" : "mph"} maximum gauge limit',
+                  '${activeRideMode.label} • ${theme.activeMaxGaugeSpeed.toInt()} ${theme.isMetric ? "km/h" : "mph"} max limit',
                   style: TextStyle(color: theme.subtitleColor, fontSize: 12),
                 ),
                 trailing: Row(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:isar/isar.dart';
+import '../../models/ride_mode.dart';
 import '../../models/route_point.dart';
 
 part 'trip_record.g.dart';
@@ -51,6 +52,10 @@ class TripRecord {
 
   String? eventsJson;
   String? routePointsJson;
+  String? rideMode; // 'car' or 'motorbike' (defaults to 'car' for legacy rides)
+
+  @ignore
+  RideMode get resolvedRideMode => RideMode.fromString(rideMode);
 
   @ignore
   List<TripEvent> get events {

@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../data/models/theme_config_record.dart';
+import '../../models/ride_mode.dart';
 import '../../models/speed_display_skin.dart';
 
 class HudTheme {
   final ThemeConfigRecord config;
   final double speedFontScale;
+  final RideModeProfile? rideModeProfile;
 
-  HudTheme(this.config, {this.speedFontScale = 1.0});
+  HudTheme(
+    this.config, {
+    this.speedFontScale = 1.0,
+    this.rideModeProfile,
+  });
 
   Color get backgroundColor => Color(config.backgroundColorValue);
   Color get speedNormal => Color(config.speedColorNormal);
@@ -21,18 +27,26 @@ class HudTheme {
   Color get cardLabelColor => Color(config.cardLabelColor);
   Color get cardValueColor => Color(config.cardValueColor);
 
-  double get warningThresholdKmh => config.warningThresholdKmh;
-  double get criticalThresholdKmh => config.criticalThresholdKmh;
+  double get warningThresholdKmh =>
+      rideModeProfile?.warningThresholdKmh ?? config.warningThresholdKmh;
+  double get criticalThresholdKmh =>
+      rideModeProfile?.criticalThresholdKmh ?? config.criticalThresholdKmh;
   bool get isMetric => config.isMetric;
   String get distanceUnit => config.distanceUnit;
   bool get isDistanceKm => config.distanceUnit == 'km';
 
   SpeedDisplaySkin get speedSkin =>
       SpeedDisplaySkin.fromString(config.speedSkin);
-  double get maxSpeedKmh =>
-      config.maxSpeedKmh > 0 ? config.maxSpeedKmh : 180.0;
-  double get maxSpeedMph =>
-      config.maxSpeedMph > 0 ? config.maxSpeedMph : 120.0;
+  double get maxSpeedKmh {
+    final val = rideModeProfile?.maxSpeedKmh ?? config.maxSpeedKmh;
+    return val > 0 ? val : 180.0;
+  }
+
+  double get maxSpeedMph {
+    final val = rideModeProfile?.maxSpeedMph ?? config.maxSpeedMph;
+    return val > 0 ? val : 120.0;
+  }
+
   double get activeMaxGaugeSpeed => isMetric ? maxSpeedKmh : maxSpeedMph;
 
   bool get isDarkMode =>
@@ -45,12 +59,25 @@ class HudTheme {
   Color get dividerColor =>
       isDarkMode ? Colors.white12 : const Color(0x1F000000);
 
+  /// Standardized card corner radius across the entire app (8px)
+  static const double cardRadius = 8.0;
+
+  /// Smooth, subtle card border color replacing harsh solid borders
+  Color get smoothCardBorderColor => isDarkMode
+      ? Colors.white.withValues(alpha: 0.08)
+      : Colors.black.withValues(alpha: 0.08);
+
+  BorderSide get cardBorderSide => BorderSide(
+        color: smoothCardBorderColor,
+        width: 0.0, // Remove the solide border
+      );
+
   String get activeFontFamily => config.speedFontFamily;
 
   Color getSpeedColor(double speedKmh) {
-    if (speedKmh >= config.criticalThresholdKmh) {
+    if (speedKmh >= criticalThresholdKmh) {
       return speedCritical;
-    } else if (speedKmh >= config.warningThresholdKmh) {
+    } else if (speedKmh >= warningThresholdKmh) {
       return speedWarning;
     } else {
       return speedNormal;
