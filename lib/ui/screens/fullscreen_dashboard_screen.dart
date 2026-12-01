@@ -10,6 +10,7 @@ import '../../core/utils/unit_converter.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../widgets/action_bar.dart';
+import '../widgets/ride_mode_switch.dart';
 import '../widgets/speed_display.dart';
 
 /// Fullscreen minimal HUD dashboard.
@@ -182,13 +183,27 @@ class _FullscreenDashboardScreenState
                       children: [
                         Expanded(
                           flex: 13,
-                          child: Center(
-                            child: SpeedDisplay(
-                              currentSpeed: currentSpeed,
-                              speedKmh: telemetry.displaySpeedKmh,
-                              isMetric: isMetric,
-                              theme: theme,
-                            ),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: Center(
+                                  child: SpeedDisplay(
+                                    currentSpeed: currentSpeed,
+                                    speedKmh: telemetry.displaySpeedKmh,
+                                    isMetric: isMetric,
+                                    theme: theme,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 12,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: RideModeSwitch(theme: theme),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         Expanded(
@@ -223,18 +238,32 @@ class _FullscreenDashboardScreenState
                     );
                   }
 
-                  // Portrait Layout with Start / Pause / Reset Overlay at Bottom
+                  // Portrait Layout with RideModeSwitch & Start / Pause / Reset Overlay
                   return Column(
                     children: [
                       Expanded(
                         flex: 7,
-                        child: Center(
-                          child: SpeedDisplay(
-                            currentSpeed: currentSpeed,
-                            speedKmh: telemetry.displaySpeedKmh,
-                            isMetric: isMetric,
-                            theme: theme,
-                          ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Center(
+                                child: SpeedDisplay(
+                                  currentSpeed: currentSpeed,
+                                  speedKmh: telemetry.displaySpeedKmh,
+                                  isMetric: isMetric,
+                                  theme: theme,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 12,
+                              left: 0,
+                              right: 0,
+                              child: Center(
+                                child: RideModeSwitch(theme: theme),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Padding(

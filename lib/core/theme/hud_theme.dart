@@ -69,7 +69,7 @@ class HudTheme {
 
   BorderSide get cardBorderSide => BorderSide(
         color: smoothCardBorderColor,
-        width: 0.8,
+        width: 0.0,
       );
 
   String get activeFontFamily => config.speedFontFamily;

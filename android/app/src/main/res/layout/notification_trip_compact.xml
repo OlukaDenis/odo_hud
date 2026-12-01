@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
+
+    <!-- Ride Mode Icon -->
+    <ImageView
+        android:id="@+id/notif_mode_icon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:contentDescription="Ride mode"
+        android:src="@drawable/ic_hud_car"
+        android:tint="#FF028AC4" />
+
+    <!-- Speed & Unit -->
+    <TextView
+        android:id="@+id/notif_speed"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="sans-serif-black"
+        android:text="0 km/h"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="15sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:text="·"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="14sp" />
+
+    <!-- Distance -->
+    <ImageView
+        android:layout_width="13dp"
+        android:layout_height="13dp"
+        android:contentDescription="Distance"
+        android:src="@drawable/ic_hud_route"
+        android:tint="#FF8E96A8" />
+
+    <TextView
+        android:id="@+id/notif_distance"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="3dp"
+        android:text="0.0 km"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:text="·"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="14sp" />
+
+    <!-- Time -->
+    <ImageView
+        android:layout_width="13dp"
+        android:layout_height="13dp"
+        android:contentDescription="Time"
+        android:src="@drawable/ic_hud_timer"
+        android:tint="#FF8E96A8" />
+
+    <TextView
+        android:id="@+id/notif_time"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="3dp"
+        android:layout_weight="1"
+        android:fontFamily="monospace"
+        android:text="00:00:00"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/notif_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="LIVE"
+        android:textColor="#FF00C853"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

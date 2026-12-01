@@ -10,19 +10,53 @@ class TripEvent {
   final DateTime timestamp;
   final double distanceKm;
   final double? speedKmh;
+  final double? latitude;
+  final double? longitude;
+  final String? address;
 
   const TripEvent({
     required this.type,
     required this.timestamp,
     required this.distanceKm,
     this.speedKmh,
+    this.latitude,
+    this.longitude,
+    this.address,
   });
+
+  TripEvent copyWith({
+    String? type,
+    DateTime? timestamp,
+    double? distanceKm,
+    double? speedKmh,
+    double? latitude,
+    double? longitude,
+    String? address,
+  }) {
+    return TripEvent(
+      type: type ?? this.type,
+      timestamp: timestamp ?? this.timestamp,
+      distanceKm: distanceKm ?? this.distanceKm,
+      speedKmh: speedKmh ?? this.speedKmh,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      address: address ?? this.address,
+    );
+  }
+
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      (latitude != 0.0 || longitude != 0.0);
 
   Map<String, dynamic> toJson() => {
         'type': type,
         'timestamp': timestamp.toIso8601String(),
         'distanceKm': distanceKm,
         if (speedKmh != null) 'speedKmh': speedKmh,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (address != null && address!.isNotEmpty) 'address': address,
       };
 
   factory TripEvent.fromJson(Map<String, dynamic> json) => TripEvent(
@@ -30,6 +64,9 @@ class TripEvent {
         timestamp: DateTime.parse(json['timestamp'] as String),
         distanceKm: (json['distanceKm'] as num).toDouble(),
         speedKmh: (json['speedKmh'] as num?)?.toDouble(),
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        address: json['address'] as String?,
       );
 }
 

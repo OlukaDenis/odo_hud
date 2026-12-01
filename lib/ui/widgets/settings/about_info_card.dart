@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/hud_theme.dart';
+
 import '../../../providers/theme_provider.dart';
+import 'settings_section_primitives.dart';
 
 class AboutInfoCard extends ConsumerWidget {
   const AboutInfoCard({super.key});
@@ -13,66 +14,20 @@ class AboutInfoCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('ABOUT & GENERAL', theme),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-            border: Border.fromBorderSide(theme.cardBorderSide),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'OdoHUD Mobile',
-                    style: TextStyle(
-                      color: theme.textColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    'v1.0.0+1',
-                    style: TextStyle(
-                      color: theme.subtitleColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'High-frequency resilient telemetry odometer & Head-Up Display',
-                style: TextStyle(
-                  color: theme.subtitleColor,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+        SettingsSectionLabel(text: 'About', theme: theme),
+        SettingsGroupCard(
+          theme: theme,
+          children: [
+            SettingsRow(
+              theme: theme,
+              icon: Icons.info_outline_rounded,
+              title: 'OdoHUD',
+              valueText: 'v1.0.0',
+              showChevron: false,
+            ),
+          ],
         ),
       ],
-    );
-  }
-
-  Widget _buildSectionHeader(String title, HudTheme theme) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
-      child: Text(
-        title,
-        style: theme
-            .getTelemetryTextStyle(
-              fontSize: 13.0,
-              color: theme.subtitleColor,
-              fontWeight: FontWeight.normal,
-            )
-            .copyWith(letterSpacing: 0.2),
-      ),
     );
   }
 }

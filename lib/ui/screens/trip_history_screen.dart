@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,15 +11,19 @@ import '../../core/utils/unit_converter.dart';
 import '../../data/database/isar_service.dart';
 import '../../data/models/trip_record.dart';
 import '../../models/ride_mode.dart';
+import '../../models/trip_date_filter.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/app_job_queue.dart';
+import '../widgets/date_filter_sheet.dart';
 import '../widgets/minimal_trip_card.dart';
 import '../widgets/trip_summary_charts.dart';
 import 'all_trips_screen.dart';
 import 'trip_detail_screen.dart';
 
 /// Ride Summary Dashboard (`/history`):
-/// Displays All / Car / Motorbike filtering, lifetime KPIs, Distance & Speed
-/// telemetry charts, and the 5 most recent rides with a "View All" archive link.
+/// Displays All / Car / Motorbike & Date Range filtering, lifetime KPIs,
+/// Distance & Speed telemetry charts, Recent 5 rides with "View All",
+/// and filtered CSV Export / Import backup actions.
 class TripHistoryScreen extends ConsumerStatefulWidget {
   final Stream<List<TripRecord>>? tripsStream;
 
@@ -29,6 +36,7 @@ class TripHistoryScreen extends ConsumerStatefulWidget {
 class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
   final IsarService _isarService = IsarService.instance;
   RideMode? _filterMode; // null = All
+  TripDateFilter _dateFilter = TripDateFilter.allTime;
 
   Stream<List<TripRecord>> get _effectiveStream =>
       widget.tripsStream ?? _isarService.watchAllTrips();
@@ -56,6 +64,72 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
     }
   }
 
+  Future<void> _pickDateFilter(BuildContext context, HudTheme theme) async {
+    final picked = await DateFilterSheet.show(
+      context,
+      current: _dateFilter,
+      theme: theme,
+    );
+    if (picked != null && mounted) {
+      setState(() => _dateFilter = picked);
+    }
+  }
+
+  Future<void> _exportFilteredCsv(
+    BuildContext context,
+    List<TripRecord> filteredTrips,
+  ) async {
+    if (filteredTrips.isEmpty) {
+      _showToast(context, 'No rides match the current filter to export.');
+      return;
+    }
+    final modeLabel = _filterMode?.label ?? 'All Modes';
+    unawaited(
+      AppJobQueue.instance.enqueueExportCsv(
+        filteredTrips,
+        filterLabel: '$modeLabel · ${_dateFilter.displayLabel}',
+      ),
+    );
+    _showToast(
+      context,
+      'Export queued — check notifications when ready.',
+    );
+  }
+
+  Future<void> _importCsv(BuildContext context) async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['csv'],
+    );
+    if (!context.mounted || files.isEmpty) return;
+    final path = files.first.path;
+    if (path == null || path.isEmpty) {
+      _showToast(context, 'Unable to read selected file.');
+      return;
+    }
+    unawaited(AppJobQueue.instance.enqueueImportCsv(path));
+    _showToast(
+      context,
+      'Import queued — you\'ll be notified when finished.',
+    );
+  }
+
+  void _showToast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF1E1E1E),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(hudThemeProvider);
@@ -68,11 +142,12 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
         final isLoading = snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData;
 
-        final filteredTrips = _filterMode == null
-            ? allTrips
-            : allTrips
-                .where((t) => t.resolvedRideMode == _filterMode)
-                .toList();
+        final filteredTrips = allTrips.where((t) {
+          final modeOk =
+              _filterMode == null || t.resolvedRideMode == _filterMode;
+          final dateOk = _dateFilter.matches(t.startTime);
+          return modeOk && dateOk;
+        }).toList();
 
         final recentTrips = filteredTrips.take(5).toList();
 
@@ -103,19 +178,71 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
               ),
             ),
             actions: [
-              if (allTrips.isNotEmpty)
-                TextButton(
-                  onPressed: () => _openAllTrips(context),
-                  child: Text(
-                    'All (${allTrips.length})',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: theme.subtitleColor,
+              PopupMenuButton<String>(
+                tooltip: 'Export / Import CSV',
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  color: theme.subtitleColor,
+                  size: 21,
+                ),
+                color: theme.isDarkMode
+                    ? const Color(0xFF1A1D24)
+                    : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                  side: theme.cardBorderSide,
+                ),
+                onSelected: (value) {
+                  if (value == 'export') {
+                    _exportFilteredCsv(context, filteredTrips);
+                  } else if (value == 'import') {
+                    _importCsv(context);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.file_upload_outlined,
+                          size: 18,
+                          color: theme.textColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Export Filtered CSV (${filteredTrips.length})',
+                          style: TextStyle(
+                            color: theme.textColor,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              const SizedBox(width: 6),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.file_download_outlined,
+                          size: 18,
+                          color: theme.textColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Import CSV Backup',
+                          style: TextStyle(
+                            color: theme.textColor,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
             ],
           ),
           body: isLoading
@@ -129,13 +256,17 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                       children: [
                         // 1. All / Car / Motorbike Segmented Filter
                         _buildModeFilterBar(theme),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
 
-                        // 2. Summary KPI Grid
+                        // 2. Date Range Selector Pill
+                        _buildDateFilterPill(context, theme),
+                        const SizedBox(height: 14),
+
+                        // 3. Summary KPI Grid
                         _buildSummaryKpis(filteredTrips, isMetric, theme),
                         const SizedBox(height: 14),
 
-                        // 3. Telemetry Charts
+                        // 4. Telemetry Charts
                         if (filteredTrips.isNotEmpty) ...[
                           DistanceBarChartCard(
                             trips: filteredTrips,
@@ -155,7 +286,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                           const SizedBox(height: 10),
                         ],
 
-                        // 4. Recent 5 Rides Header + View All Action
+                        // 5. Recent 5 Rides Header + View All Action
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -201,7 +332,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                         ),
                         const SizedBox(height: 10),
 
-                        // 5. Recent 5 Minimalistic Ride Cards
+                        // 6. Recent 5 Minimalistic Ride Cards
                         if (recentTrips.isEmpty)
                           Container(
                             padding: const EdgeInsets.all(20),
@@ -215,7 +346,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                'No ${_filterMode?.label.toLowerCase() ?? ''} rides recorded yet.',
+                                'No rides match this filter.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: theme.subtitleColor,
@@ -236,6 +367,70 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                     ),
         );
       },
+    );
+  }
+
+  Widget _buildDateFilterPill(BuildContext context, HudTheme theme) {
+    final isFiltered = _dateFilter.preset != TripDatePreset.allTime;
+    return Material(
+      color: theme.cardBackgroundColor,
+      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        onTap: () => _pickDateFilter(context, theme),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: isFiltered
+                ? Border.all(
+                    color: theme.speedNormal.withValues(alpha: 0.55),
+                    width: 0.9,
+                  )
+                : Border.fromBorderSide(theme.cardBorderSide),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_rounded,
+                size: 14,
+                color: isFiltered ? theme.speedNormal : theme.subtitleColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _dateFilter.displayLabel,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isFiltered ? FontWeight.w600 : FontWeight.w500,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+              if (isFiltered)
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _dateFilter = TripDateFilter.allTime);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: theme.subtitleColor,
+                    ),
+                  ),
+                ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: theme.subtitleColor,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -470,7 +665,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tap Start on the dashboard when you head out. Your distance, speed trends, and route history will appear here.',
+              'Tap Start on the dashboard when you head out, or import a previously exported CSV backup from the menu.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
