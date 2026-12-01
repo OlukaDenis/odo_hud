@@ -41,6 +41,12 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
+        <!-- Native Single Foreground Service for Sleek Icon Trip Notification -->
+        <service
+            android:name=".HudTripForegroundService"
+            android:foregroundServiceType="location"
+            android:exported="false" />
+
         <!-- Draggable Floating HUD Overlay Service -->
         <service
             android:name=".HudOverlayService"

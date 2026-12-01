@@ -200,22 +200,22 @@ class AppJobQueue {
     String? filterLabel,
   }) {
     final count = trips.length;
-    final rideWord = count == 1 ? 'ride' : 'rides';
+    final tripWord = count == 1 ? 'trip' : 'trips';
     final jobId = _nextJobId;
 
     return enqueueJob(
       type: AppJobType.exportCsv,
-      title: 'Exporting $count $rideWord',
+      title: 'Exporting $count $tripWord',
       runner: () async {
         await NativeHudService.instance.showJobProgressNotification(
           id: jobId,
-          title: 'Exporting Rides',
-          body: 'Preparing $count $rideWord in background...',
+          title: 'Exporting Trips',
+          body: 'Preparing $count $tripWord in background...',
         );
 
         final csv = await encodeTripsInBackground(trips);
         final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-        final fileName = 'odohud_rides_$stamp.csv';
+        final fileName = 'odohud_trips_$stamp.csv';
 
         final saved = await NativeHudService.instance.saveCsvToDownloads(
           fileName: fileName,
@@ -243,7 +243,7 @@ class AppJobQueue {
         final labelSuffix =
             (filterLabel != null && filterLabel.isNotEmpty) ? ' ($filterLabel)' : '';
         final message =
-            'Exported $count $rideWord$labelSuffix to $displayPath • Tap to share';
+            'Exported $count $tripWord$labelSuffix to $displayPath • Tap to share';
 
         await NativeHudService.instance.showJobCompleteNotification(
           id: jobId,
@@ -266,11 +266,11 @@ class AppJobQueue {
 
     return enqueueJob(
       type: AppJobType.importCsv,
-      title: 'Importing Rides',
+      title: 'Importing Trips',
       runner: () async {
         await NativeHudService.instance.showJobProgressNotification(
           id: jobId,
-          title: 'Importing Rides',
+          title: 'Importing Trips',
           body: 'Reading and validating CSV in background...',
         );
 
@@ -278,7 +278,7 @@ class AppJobQueue {
         final parsedTrips = await parseCsvInBackground(content);
 
         if (parsedTrips.isEmpty) {
-          const msg = 'No valid ride rows found in this CSV file.';
+          const msg = 'No valid trip rows found in this CSV file.';
           await NativeHudService.instance.showJobCompleteNotification(
             id: jobId,
             title: 'CSV Import Finished',
@@ -307,8 +307,8 @@ class AppJobQueue {
         }
 
         final message = skipped > 0
-            ? 'Imported $imported ${imported == 1 ? 'ride' : 'rides'} ($skipped duplicates skipped)'
-            : 'Imported $imported ${imported == 1 ? 'ride' : 'rides'}';
+            ? 'Imported $imported ${imported == 1 ? 'trip' : 'trips'} ($skipped duplicates skipped)'
+            : 'Imported $imported ${imported == 1 ? 'trip' : 'trips'}';
 
         await NativeHudService.instance.showJobCompleteNotification(
           id: jobId,

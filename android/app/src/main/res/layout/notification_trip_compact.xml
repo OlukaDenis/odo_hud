@@ -7,12 +7,12 @@
     android:paddingTop="2dp"
     android:paddingBottom="2dp">
 
-    <!-- Ride Mode Icon -->
+    <!-- Trip Mode Icon -->
     <ImageView
         android:id="@+id/notif_mode_icon"
         android:layout_width="20dp"
         android:layout_height="20dp"
-        android:contentDescription="Ride mode"
+        android:contentDescription="Trip mode"
         android:src="@drawable/ic_hud_car"
         android:tint="#FF028AC4" />
 
@@ -24,16 +24,17 @@
         android:layout_marginStart="8dp"
         android:fontFamily="sans-serif-black"
         android:text="0 km/h"
-        android:textColor="?android:attr/textColorPrimary"
+        android:textColor="@color/notif_text_primary"
         android:textSize="15sp" />
 
     <TextView
+        android:id="@+id/notif_dot_1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:layout_marginEnd="6dp"
         android:text="·"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/notif_text_secondary"
         android:textSize="14sp" />
 
     <!-- Distance -->
@@ -42,7 +43,7 @@
         android:layout_height="13dp"
         android:contentDescription="Distance"
         android:src="@drawable/ic_hud_route"
-        android:tint="#FF8E96A8" />
+        android:tint="@color/notif_icon_muted" />
 
     <TextView
         android:id="@+id/notif_distance"
@@ -50,16 +51,17 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="3dp"
         android:text="0.0 km"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/notif_text_secondary"
         android:textSize="13sp" />
 
     <TextView
+        android:id="@+id/notif_dot_2"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:layout_marginEnd="6dp"
         android:text="·"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/notif_text_secondary"
         android:textSize="14sp" />
 
     <!-- Time -->
@@ -68,7 +70,7 @@
         android:layout_height="13dp"
         android:contentDescription="Time"
         android:src="@drawable/ic_hud_timer"
-        android:tint="#FF8E96A8" />
+        android:tint="@color/notif_icon_muted" />
 
     <TextView
         android:id="@+id/notif_time"
@@ -77,8 +79,8 @@
         android:layout_marginStart="3dp"
         android:layout_weight="1"
         android:fontFamily="monospace"
-        android:text="00:00:00"
-        android:textColor="?android:attr/textColorSecondary"
+        android:text="00:00"
+        android:textColor="@color/notif_text_secondary"
         android:textSize="12sp" />
 
     <TextView

@@ -80,7 +80,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
     List<TripRecord> filteredTrips,
   ) async {
     if (filteredTrips.isEmpty) {
-      _showToast(context, 'No rides match the current filter to export.');
+      _showToast(context, 'No trips match the current filter to export.');
       return;
     }
     final modeLabel = _filterMode?.label ?? 'All Modes';
@@ -170,7 +170,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
               },
             ),
             title: Text(
-              'Ride Summary',
+              'Trip Summary',
               style: theme.getTelemetryTextStyle(
                 fontSize: 19,
                 color: theme.textColor,
@@ -291,7 +291,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Recent Rides',
+                              'Recent Trips',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -346,7 +346,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                'No rides match this filter.',
+                                'No trips match this filter.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: theme.subtitleColor,
@@ -562,7 +562,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: _buildKpiTile(
-                label: 'Total Rides',
+                label: 'Total Trips',
                 value: '${trips.length}',
                 unit: trips.length == 1 ? 'trip' : 'trips',
                 theme: theme,
@@ -656,7 +656,7 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'No Recorded Rides Yet',
+              'No Recorded Trips Yet',
               style: theme.getTelemetryTextStyle(
                 fontSize: 19,
                 color: theme.textColor,

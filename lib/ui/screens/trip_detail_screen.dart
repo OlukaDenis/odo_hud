@@ -84,7 +84,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Rename Ride',
+          'Rename Trip',
           style: TextStyle(
             color: theme.textColor,
             fontSize: 17,
@@ -154,7 +154,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Delete Ride?',
+          'Delete Trip?',
           style: TextStyle(
             color: theme.textColor,
             fontSize: 17,
@@ -162,7 +162,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ),
         ),
         content: Text(
-          'Permanently remove "${_trip.title.isEmpty ? 'Recorded Ride' : _trip.title}" from your history? This cannot be undone.',
+          'Permanently remove "${_trip.title.isEmpty ? 'Recorded Trip' : _trip.title}" from your history? This cannot be undone.',
           style: TextStyle(color: theme.subtitleColor, fontSize: 13.5),
         ),
         actions: [
@@ -210,7 +210,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         ? '${_trip.topSpeedKmh.toStringAsFixed(1)} km/h'
         : '${UnitConverter.kmhToMph(_trip.topSpeedKmh).toStringAsFixed(1)} mph';
 
-    final text = '${_trip.title.isEmpty ? 'Recorded Ride' : _trip.title} (${_trip.resolvedRideMode.label})\n'
+    final text = '${_trip.title.isEmpty ? 'Recorded Trip' : _trip.title} (${_trip.resolvedRideMode.label})\n'
         'Distance: $dist\n'
         'Moving Time: $movingTime\n'
         'Avg Speed: $avgSpd (Peak: $maxSpd)\n'
@@ -226,7 +226,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         ),
         content: const Text(
-          'Ride summary copied to clipboard',
+          'Trip summary copied to clipboard',
           style: TextStyle(color: Colors.white, fontSize: 13),
         ),
       ),
@@ -285,7 +285,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           },
         ),
         title: Text(
-          'Ride Details',
+          'Trip Details',
           style: theme.getTelemetryTextStyle(
             fontSize: 18,
             color: theme.textColor,
@@ -303,7 +303,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             onPressed: () => _shareSummary(isMetric),
           ),
           IconButton(
-            tooltip: 'Delete ride',
+            tooltip: 'Delete trip',
             icon: Icon(
               Icons.delete_outline_rounded,
               color: theme.subtitleColor,
@@ -375,7 +375,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             children: [
               Expanded(
                 child: Text(
-                  _trip.title.isEmpty ? 'Recorded Ride' : _trip.title,
+                  _trip.title.isEmpty ? 'Recorded Trip' : _trip.title,
                   style: theme.getTelemetryTextStyle(
                     fontSize: 22,
                     color: theme.textColor,
@@ -384,7 +384,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Rename ride',
+                tooltip: 'Rename trip',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   Icons.edit_outlined,
@@ -585,7 +585,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'RIDE TEMPO & REST TIME',
+                'TRIP TEMPO & REST TIME',
                 style: TextStyle(
                   fontSize: 11,
                   color: theme.subtitleColor,
@@ -739,19 +739,19 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     switch (event.type) {
       case 'start':
         dotColor = AppColors.gpsLocked;
-        title = 'Ride Started';
+        title = 'Trip Started';
         break;
       case 'pause':
         dotColor = AppColors.warningAmber;
-        title = 'Ride Paused / Rest Stop';
+        title = 'Trip Paused / Rest Stop';
         break;
       case 'resume':
         dotColor = const Color(0xFF34D399);
-        title = 'Ride Resumed';
+        title = 'Trip Resumed';
         break;
       case 'stop':
         dotColor = AppColors.criticalRed;
-        title = 'Ride Finished & Saved';
+        title = 'Trip Finished & Saved';
         break;
       default:
         dotColor = theme.subtitleColor;

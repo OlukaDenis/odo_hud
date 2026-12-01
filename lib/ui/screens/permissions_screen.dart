@@ -223,7 +223,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
             child: Text(
               coreReady
                   ? 'All core tracking permissions active'
-                  : 'Enable missing permissions for reliable background rides',
+                  : 'Enable missing permissions for reliable background trips',
               style: TextStyle(
                 color: theme.textColor.withValues(alpha: 0.9),
                 fontSize: 13,

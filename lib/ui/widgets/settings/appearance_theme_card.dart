@@ -183,7 +183,7 @@ class AppearanceThemeCard extends ConsumerWidget {
               theme: theme,
               icon: Icons.picture_in_picture_alt_rounded,
               title: 'Floating HUD',
-              subtitle: 'Show speed over other apps during rides',
+              subtitle: 'Show speed over other apps during trips',
               value: floatingHudEnabled,
               onChanged: (val) => _onToggleFloatingHud(context, ref, val),
             ),

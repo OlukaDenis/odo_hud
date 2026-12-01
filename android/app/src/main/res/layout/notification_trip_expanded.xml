@@ -6,7 +6,7 @@
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
 
-    <!-- Top Row: Ride Mode + Status -->
+    <!-- Top Row: Trip Mode + Status -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -17,7 +17,7 @@
             android:id="@+id/notif_exp_mode_icon"
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:contentDescription="Ride mode"
+            android:contentDescription="Trip mode"
             android:src="@drawable/ic_hud_car"
             android:tint="#FF028AC4" />
 
@@ -27,8 +27,8 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:text="Car Ride Active"
-            android:textColor="?android:attr/textColorPrimary"
+            android:text="Car Trip Active"
+            android:textColor="@color/notif_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -71,7 +71,7 @@
                 android:layout_marginStart="5dp"
                 android:fontFamily="sans-serif-black"
                 android:text="0 km/h"
-                android:textColor="?android:attr/textColorPrimary"
+                android:textColor="@color/notif_text_primary"
                 android:textSize="14sp" />
         </LinearLayout>
 
@@ -88,7 +88,7 @@
                 android:layout_height="15dp"
                 android:contentDescription="Distance"
                 android:src="@drawable/ic_hud_route"
-                android:tint="#FF8E96A8" />
+                android:tint="@color/notif_icon_muted" />
 
             <TextView
                 android:id="@+id/notif_exp_distance"
@@ -96,7 +96,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
                 android:text="0.0 km"
-                android:textColor="?android:attr/textColorPrimary"
+                android:textColor="@color/notif_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -114,7 +114,7 @@
                 android:layout_height="15dp"
                 android:contentDescription="Time"
                 android:src="@drawable/ic_hud_timer"
-                android:tint="#FF8E96A8" />
+                android:tint="@color/notif_icon_muted" />
 
             <TextView
                 android:id="@+id/notif_exp_time"
@@ -122,8 +122,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:fontFamily="monospace"
-                android:text="00:00:00"
-                android:textColor="?android:attr/textColorPrimary"
+                android:text="00:00"
+                android:textColor="@color/notif_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>

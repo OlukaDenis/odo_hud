@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
+    <color name="notif_text_primary">#FF12161E</color>
+    <color name="notif_text_secondary">#FF5A6475</color>
+    <color name="notif_icon_muted">#FF6B7485</color>
 </resources>

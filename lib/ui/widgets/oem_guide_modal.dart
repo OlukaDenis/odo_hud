@@ -72,7 +72,7 @@ class _OemGuideModalState extends State<OemGuideModal> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Keep GPS tracking active during your ride',
+                      'Keep GPS tracking active during your trip',
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.white60,

@@ -64,7 +64,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
     List<TripRecord> filtered,
   ) async {
     if (filtered.isEmpty) {
-      _showToast(context, 'No rides match the current filter to export.');
+      _showToast(context, 'No trips match the current filter to export.');
       return;
     }
     final modeLabel = _filterMode?.label ?? 'All Modes';
@@ -130,7 +130,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Delete Ride?',
+          'Delete Trip?',
           style: TextStyle(
             color: theme.textColor,
             fontSize: 17,
@@ -138,7 +138,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
           ),
         ),
         content: Text(
-          'Remove "${trip.title.isEmpty ? 'Recorded Ride' : trip.title}" from your history? This cannot be undone.',
+          'Remove "${trip.title.isEmpty ? 'Recorded Trip' : trip.title}" from your history? This cannot be undone.',
           style: TextStyle(color: theme.subtitleColor, fontSize: 13.5),
         ),
         actions: [
@@ -178,7 +178,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Clear All Rides?',
+          'Clear All Trips?',
           style: TextStyle(
             color: theme.textColor,
             fontSize: 17,
@@ -186,7 +186,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
           ),
         ),
         content: Text(
-          'This will permanently delete all recorded rides and route history.',
+          'This will permanently delete all recorded trips and route history.',
           style: TextStyle(color: theme.subtitleColor, fontSize: 13.5),
         ),
         actions: [
@@ -248,7 +248,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
               },
             ),
             title: Text(
-              'All Rides (${filtered.length})',
+              'All Trips (${filtered.length})',
               style: theme.getTelemetryTextStyle(
                 fontSize: 18,
                 color: theme.textColor,
@@ -332,7 +332,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
                           ),
                           SizedBox(width: 10),
                           Text(
-                            'Clear All Rides',
+                            'Clear All Trips',
                             style: TextStyle(
                               color: AppColors.criticalRed,
                               fontSize: 13.5,
@@ -360,7 +360,7 @@ class _AllTripsScreenState extends ConsumerState<AllTripsScreen> {
                 child: filtered.isEmpty
                     ? Center(
                         child: Text(
-                          'No rides match this filter',
+                          'No trips match this filter',
                           style: TextStyle(
                             color: theme.subtitleColor,
                             fontSize: 14,

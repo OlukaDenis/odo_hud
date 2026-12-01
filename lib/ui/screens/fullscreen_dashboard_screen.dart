@@ -78,7 +78,7 @@ class _FullscreenDashboardScreenState
             ),
             const SizedBox(width: 8),
             Text(
-              'Discard Ride?',
+              'Discard Trip?',
               style: TextStyle(
                 color: theme.textColor,
                 fontSize: 17,

@@ -90,7 +90,7 @@ class MinimalTripCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        trip.title.isEmpty ? 'Recorded Ride' : trip.title,
+                        trip.title.isEmpty ? 'Recorded Trip' : trip.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

@@ -49,9 +49,12 @@ class SettingsGroupCard extends StatelessWidget {
         separated.add(
           Divider(
             height: 1,
-            thickness: 0.8,
-            indent: 58,
-            color: theme.dividerColor.withValues(alpha: 0.7),
+            thickness: 0.7,
+            indent: 14,
+            endIndent: 14,
+            color: theme.textColor.withValues(
+              alpha: theme.isDarkMode ? 0.08 : 0.07,
+            ),
           ),
         );
       }

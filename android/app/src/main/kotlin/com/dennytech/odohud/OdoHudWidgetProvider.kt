@@ -65,7 +65,7 @@ class OdoHudWidgetProvider : AppWidgetProvider() {
             val primaryValue = prefs.getString("primary_value", "0") ?: "0"
             val primaryUnit = prefs.getString("primary_unit", "KM/H") ?: "KM/H"
             val metricLeft = prefs.getString("metric_left", "0.0 km") ?: "0.0 km"
-            val metricRight = prefs.getString("metric_right", "00:00:00") ?: "00:00:00"
+            val metricRight = prefs.getString("metric_right", "00:00") ?: "00:00"
             val speedColor = prefs.getInt("speed_color", 0xFFFFFFFF.toInt())
 
             val views = RemoteViews(context.packageName, R.layout.widget_odo_hud)

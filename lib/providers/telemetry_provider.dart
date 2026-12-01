@@ -11,7 +11,6 @@ import '../models/ride_mode.dart';
 import '../models/route_point.dart';
 import '../models/speed_calibration_config.dart';
 import '../models/telemetry_state.dart';
-import '../services/foreground_service.dart';
 import '../services/geocoding_service.dart';
 import '../services/location_service.dart';
 import '../services/native_hud_service.dart';
@@ -140,7 +139,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     final distVal = _isMetric ? state.tripDistanceKm : state.tripDistanceMiles;
     final distUnit = _isMetric ? 'km' : 'mi';
     final distText = '${distVal.toStringAsFixed(1)} $distUnit';
-    final timeText = UnitConverter.formatMovingTime(state.movingTimeSeconds);
+    final timeText = UnitConverter.formatCompactTime(state.movingTimeSeconds);
     final speedColor = _resolveSpeedColorArgb(state.displaySpeedKmh);
     final modeName = _activeRideMode.name;
 
@@ -188,7 +187,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
           ? '${(_isMetric ? latest.distanceKm : UnitConverter.kmToMiles(latest.distanceKm)).toStringAsFixed(1)} $distUnit last'
           : '0.0 $distUnit';
       final lastTimeText = latest != null
-          ? UnitConverter.formatMovingTime(latest.movingDurationSeconds)
+          ? UnitConverter.formatCompactTime(latest.movingDurationSeconds)
           : 'Ready';
 
       await NativeHudService.instance.updateHomeWidget(
@@ -250,8 +249,6 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
   }
 
   Future<void> _startTrackingServices() async {
-    await ForegroundServiceManager.instance.startService();
-
     _locationSubscription?.cancel();
     _subscribeLocation();
 
@@ -316,7 +313,6 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _watchdogTimer = null;
     _lastGpsTimestamp = null;
     _isMoving = false;
-    await ForegroundServiceManager.instance.stopService();
     await NativeHudService.instance.cancelTripNotification();
     await NativeHudService.instance.hideOverlay();
   }
@@ -479,12 +475,9 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
   }
 
   void _updateForegroundNotification() {
-    ForegroundServiceManager.instance.updateNotification(
-      speedKmh: state.displaySpeedKmh,
-      tripKm: state.tripDistanceKm,
-      timeFormatted: UnitConverter.formatMovingTime(state.movingTimeSeconds),
-      isMetric: true,
-    );
+    if (state.isRecordingTrip) {
+      _pushNativeHudTelemetry(force: true);
+    }
   }
 
   void toggleHudMirror() {
@@ -768,13 +761,13 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     final day = weekdays[dt.weekday - 1];
 
     if (hour >= 5 && hour < 12) {
-      return '$day Morning Ride';
+      return '$day Morning Trip';
     } else if (hour >= 12 && hour < 17) {
-      return '$day Afternoon Ride';
+      return '$day Afternoon Trip';
     } else if (hour >= 17 && hour < 21) {
-      return '$day Evening Cruise';
+      return '$day Evening Trip';
     } else {
-      return '$day Night Ride';
+      return '$day Night Trip';
     }
   }
 
@@ -809,7 +802,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _movingSecondTimer?.cancel();
     _watchdogTimer?.cancel();
     _flushToDatabase();
-    ForegroundServiceManager.instance.stopService();
+    NativeHudService.instance.cancelTripNotification();
+    NativeHudService.instance.hideOverlay();
     super.dispose();
   }
 }

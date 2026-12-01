@@ -233,13 +233,13 @@ class TripCsvService {
     final csv = encodeTripsToCsv(trips);
     final dir = await getTemporaryDirectory();
     final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-    final fileName = 'odohud_rides_$stamp.csv';
+    final fileName = 'odohud_trips_$stamp.csv';
     final file = File('${dir.path}/$fileName');
     await file.writeAsString(csv, flush: true);
 
     final summary = filterLabel != null && filterLabel.isNotEmpty
-        ? 'OdoHUD Rides Export ($filterLabel • ${trips.length} ${trips.length == 1 ? 'ride' : 'rides'})'
-        : 'OdoHUD Rides Export (${trips.length} ${trips.length == 1 ? 'ride' : 'rides'})';
+        ? 'OdoHUD Trips Export ($filterLabel • ${trips.length} ${trips.length == 1 ? 'trip' : 'trips'})'
+        : 'OdoHUD Trips Export (${trips.length} ${trips.length == 1 ? 'trip' : 'trips'})';
 
     await SharePlus.instance.share(
       ShareParams(
@@ -274,7 +274,7 @@ class TripCsvService {
       final parsedTrips = parseTripsFromCsv(content);
       if (parsedTrips.isEmpty) {
         return const CsvImportResult(
-          errorMessage: 'No valid ride rows found in this CSV file.',
+          errorMessage: 'No valid trip rows found in this CSV file.',
         );
       }
 

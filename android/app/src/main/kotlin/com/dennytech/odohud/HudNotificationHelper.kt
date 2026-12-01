@@ -1,11 +1,13 @@
 package com.dennytech.odohud
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -27,7 +29,7 @@ object HudNotificationHelper {
     private const val CHANNEL_TRIP_ID = "odo_hud_trip_sleek_v3"
     private const val CHANNEL_JOBS_ID = "odo_hud_jobs_v1"
 
-    private const val TRIP_NOTIFICATION_ID = 2560
+    const val TRIP_NOTIFICATION_ID = 2560
 
     private fun ensureChannels(context: Context): NotificationManager {
         val manager =
@@ -36,10 +38,10 @@ object HudNotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val tripChannel = NotificationChannel(
                 CHANNEL_TRIP_ID,
-                "Active Ride HUD",
+                "Active Trip HUD",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Live speed, distance, and time during active rides"
+                description = "Live speed, distance, and time during active trips"
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
@@ -59,22 +61,27 @@ object HudNotificationHelper {
         return manager
     }
 
-    fun showTripNotification(
+    fun buildTripNotification(
         context: Context,
         speedText: String,
         distanceText: String,
         timeText: String,
         rideMode: String,
         isPaused: Boolean
-    ) {
-        val manager = ensureChannels(context)
+    ): Notification {
+        ensureChannels(context)
+        val isNightMode = (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val primaryTextColor = if (isNightMode) 0xFFF4F6FA.toInt() else 0xFF12161E.toInt()
+        val secondaryTextColor = if (isNightMode) 0xFFA8B3C7.toInt() else 0xFF5A6475.toInt()
+
         val iconRes =
             if (rideMode == "motorbike") R.drawable.ic_hud_motorbike else R.drawable.ic_hud_car
         val modeLabel =
             if (rideMode == "motorbike") {
-                if (isPaused) "Motorbike Ride Paused" else "Motorbike Ride Active"
+                if (isPaused) "Motorbike Trip Paused" else "Motorbike Trip Active"
             } else {
-                if (isPaused) "Car Ride Paused" else "Car Ride Active"
+                if (isPaused) "Car Trip Paused" else "Car Trip Active"
             }
         val statusText = if (isPaused) "PAUSED" else "LIVE"
         val statusColor = if (isPaused) 0xFFFFB800.toInt() else 0xFF00C853.toInt()
@@ -82,8 +89,13 @@ object HudNotificationHelper {
         val compact = RemoteViews(context.packageName, R.layout.notification_trip_compact).apply {
             setImageViewResource(R.id.notif_mode_icon, iconRes)
             setTextViewText(R.id.notif_speed, speedText)
+            setTextColor(R.id.notif_speed, primaryTextColor)
+            setTextColor(R.id.notif_dot_1, secondaryTextColor)
             setTextViewText(R.id.notif_distance, distanceText)
+            setTextColor(R.id.notif_distance, secondaryTextColor)
+            setTextColor(R.id.notif_dot_2, secondaryTextColor)
             setTextViewText(R.id.notif_time, timeText)
+            setTextColor(R.id.notif_time, secondaryTextColor)
             setTextViewText(R.id.notif_status, statusText)
             setTextColor(R.id.notif_status, statusColor)
         }
@@ -91,11 +103,15 @@ object HudNotificationHelper {
         val expanded = RemoteViews(context.packageName, R.layout.notification_trip_expanded).apply {
             setImageViewResource(R.id.notif_exp_mode_icon, iconRes)
             setTextViewText(R.id.notif_exp_mode_label, modeLabel)
+            setTextColor(R.id.notif_exp_mode_label, primaryTextColor)
             setTextViewText(R.id.notif_exp_status, statusText)
             setTextColor(R.id.notif_exp_status, statusColor)
             setTextViewText(R.id.notif_exp_speed, speedText)
+            setTextColor(R.id.notif_exp_speed, primaryTextColor)
             setTextViewText(R.id.notif_exp_distance, distanceText)
+            setTextColor(R.id.notif_exp_distance, primaryTextColor)
             setTextViewText(R.id.notif_exp_time, timeText)
+            setTextColor(R.id.notif_exp_time, primaryTextColor)
         }
 
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -108,7 +124,7 @@ object HudNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_TRIP_ID)
+        return NotificationCompat.Builder(context, CHANNEL_TRIP_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -120,7 +136,25 @@ object HudNotificationHelper {
             .setCustomBigContentView(expanded)
             .setContentIntent(contentIntent)
             .build()
+    }
 
+    fun showTripNotification(
+        context: Context,
+        speedText: String,
+        distanceText: String,
+        timeText: String,
+        rideMode: String,
+        isPaused: Boolean
+    ) {
+        val manager = ensureChannels(context)
+        val notification = buildTripNotification(
+            context = context,
+            speedText = speedText,
+            distanceText = distanceText,
+            timeText = timeText,
+            rideMode = rideMode,
+            isPaused = isPaused
+        )
         manager.notify(TRIP_NOTIFICATION_ID, notification)
     }
 

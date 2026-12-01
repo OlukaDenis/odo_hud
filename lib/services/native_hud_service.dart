@@ -17,6 +17,15 @@ class NativeHudService {
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
+  Future<String> getAppVersion() async {
+    if (!_isAndroid) return '1.0.14';
+    try {
+      final version = await _channel.invokeMethod<String>('getAppVersion');
+      if (version != null && version.isNotEmpty) return version;
+    } catch (_) {}
+    return '1.0.14';
+  }
+
   Future<bool> hasOverlayPermission() async {
     if (!_isAndroid) return false;
     try {

@@ -17,13 +17,13 @@ class DataBackupCard extends ConsumerWidget {
     final trips = await IsarService.instance.getAllTrips();
     if (!context.mounted) return;
     if (trips.isEmpty) {
-      _showToast(context, 'No recorded rides to export yet.');
+      _showToast(context, 'No recorded trips to export yet.');
       return;
     }
     unawaited(
       AppJobQueue.instance.enqueueExportCsv(
         trips,
-        filterLabel: 'All Rides',
+        filterLabel: 'All Trips',
       ),
     );
     _showToast(context, 'Export queued — check notifications when ready.');
@@ -76,13 +76,13 @@ class DataBackupCard extends ConsumerWidget {
             SettingsRow(
               theme: theme,
               icon: Icons.file_upload_outlined,
-              title: 'Export Rides (CSV)',
+              title: 'Export Trips (CSV)',
               onTap: () => _exportAll(context),
             ),
             SettingsRow(
               theme: theme,
               icon: Icons.file_download_outlined,
-              title: 'Import Rides (CSV)',
+              title: 'Import Trips (CSV)',
               onTap: () => _importCsv(context),
             ),
           ],

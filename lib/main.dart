@@ -85,7 +85,7 @@ class _OdoHudAppState extends ConsumerState<OdoHudApp>
     await NativeHudService.instance.showOverlay(
       speed: speedVal.round().toString(),
       unit: isMetric ? 'KM/H' : 'MPH',
-      time: UnitConverter.formatMovingTime(telemetry.movingTimeSeconds),
+      time: UnitConverter.formatCompactTime(telemetry.movingTimeSeconds),
       mode: rideMode.activeMode.name,
       speedColor: speedColor.toARGB32(),
     );
