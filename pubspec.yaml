@@ -77,6 +77,7 @@ flutter:
   # Assets
   assets:
     - assets/
+    - assets/onboarding/
 
 flutter_launcher_icons:
   android: "ic_launcher"

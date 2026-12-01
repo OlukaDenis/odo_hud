@@ -10,8 +10,8 @@ class TopStatusBar extends StatefulWidget {
   final bool isGpsLocked;
   final double gpsAccuracyMeters;
   final HudTheme theme;
-  final VoidCallback onOpenSettings;
-  final VoidCallback onOpenTripHistory;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenTripHistory;
   final VoidCallback? onOpenFullscreen;
   final VoidCallback? onOpenCompass;
   final bool isRecordingTrip;
@@ -24,14 +24,15 @@ class TopStatusBar extends StatefulWidget {
   final VoidCallback? onToggleHud;
   final VoidCallback? onToggleOrientation;
   final VoidCallback? onSelectSkin;
+  final GlobalKey? historyButtonKey;
 
   const TopStatusBar({
     super.key,
     required this.isGpsLocked,
     required this.gpsAccuracyMeters,
     required this.theme,
-    required this.onOpenSettings,
-    required this.onOpenTripHistory,
+    this.onOpenSettings,
+    this.onOpenTripHistory,
     this.onOpenFullscreen,
     this.onOpenCompass,
     this.isRecordingTrip = false,
@@ -44,6 +45,7 @@ class TopStatusBar extends StatefulWidget {
     this.onToggleHud,
     this.onToggleOrientation,
     this.onSelectSkin,
+    this.historyButtonKey,
   });
 
   @override
@@ -93,19 +95,21 @@ class _TopStatusBarState extends State<TopStatusBar>
           required String tooltip,
           required VoidCallback onTap,
           bool isActive = false,
+          GlobalKey? buttonKey,
         }) {
           if (actionButtons.isNotEmpty) {
             actionButtons.add(SizedBox(width: gap));
           }
+          final button = _buildToolbarButton(
+            icon: icon,
+            tooltip: tooltip,
+            onTap: onTap,
+            size: btnSize,
+            iconSize: iconSize,
+            isActive: isActive,
+          );
           actionButtons.add(
-            _buildToolbarButton(
-              icon: icon,
-              tooltip: tooltip,
-              onTap: onTap,
-              size: btnSize,
-              iconSize: iconSize,
-              isActive: isActive,
-            ),
+            buttonKey != null ? KeyedSubtree(key: buttonKey, child: button) : button,
           );
         }
 
@@ -140,11 +144,14 @@ class _TopStatusBarState extends State<TopStatusBar>
             onTap: widget.onOpenFullscreen!,
           );
         }
-        addButton(
-          icon: Icons.history_rounded,
-          tooltip: 'Trip History',
-          onTap: widget.onOpenTripHistory,
-        );
+        if (widget.onOpenTripHistory != null) {
+          addButton(
+            icon: Icons.history_rounded,
+            tooltip: 'Trip Summary',
+            onTap: widget.onOpenTripHistory!,
+            buttonKey: widget.historyButtonKey,
+          );
+        }
         if (widget.onSelectSkin != null) {
           addButton(
             icon: Icons.speed_rounded,
@@ -152,11 +159,13 @@ class _TopStatusBarState extends State<TopStatusBar>
             onTap: widget.onSelectSkin!,
           );
         }
-        addButton(
-          icon: Icons.settings,
-          tooltip: 'Settings',
-          onTap: widget.onOpenSettings,
-        );
+        if (widget.onOpenSettings != null) {
+          addButton(
+            icon: Icons.settings,
+            tooltip: 'Settings',
+            onTap: widget.onOpenSettings!,
+          );
+        }
 
         return Container(
           padding: EdgeInsets.symmetric(

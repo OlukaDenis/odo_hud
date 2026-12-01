@@ -305,4 +305,49 @@ object HudNotificationHelper {
             "filePath" to file.absolutePath
         )
     }
+
+    /**
+     * Saves PNG image bytes into Pictures/OdoHUD/ via MediaStore.Images (API 29+)
+     * or app external pictures fallback.
+     */
+    fun saveImageToGallery(
+        context: Context,
+        fileName: String,
+        pngBytes: ByteArray
+    ): Map<String, String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_PICTURES}/OdoHUD"
+                )
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri != null) {
+                resolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(pngBytes)
+                    stream.flush()
+                }
+                return mapOf(
+                    "displayPath" to "Pictures/OdoHUD/$fileName",
+                    "contentUri" to uri.toString()
+                )
+            }
+        }
+
+        val dir = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+            "OdoHUD"
+        )
+        if (!dir.exists()) dir.mkdirs()
+        val file = File(dir, fileName)
+        file.writeBytes(pngBytes)
+        return mapOf(
+            "displayPath" to "Pictures/OdoHUD/$fileName",
+            "filePath" to file.absolutePath
+        )
+    }
 }

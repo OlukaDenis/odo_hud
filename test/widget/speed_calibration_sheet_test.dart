@@ -28,11 +28,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify bottom sheet content
-      expect(find.text('SPEED CALIBRATION OFFSET'), findsOneWidget);
+      expect(find.text('Speed Calibration'), findsOneWidget);
       expect(find.text('Enable Speed Calibration'), findsOneWidget);
-      expect(find.text('AUTOMOTIVE CALIBRATION PRESETS'), findsOneWidget);
-      expect(find.text('LIVE HUD SIMULATION PREVIEW'), findsOneWidget);
-      expect(find.text('Percentage Offset (Tire / Proportional)'), findsOneWidget);
+      expect(find.text('PRESETS'), findsOneWidget);
+      expect(find.text('LIVE PREVIEW'), findsOneWidget);
+      expect(find.text('Percentage Offset'), findsOneWidget);
       expect(find.text('True GPS (0%)'), findsOneWidget);
       expect(find.text('Factory +5%'), findsOneWidget);
       expect(find.text('Factory +8%'), findsOneWidget);

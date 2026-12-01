@@ -139,6 +139,24 @@ class MainActivity : FlutterActivity() {
                             result.error("SAVE_CSV_ERROR", e.message, null)
                         }
                     }
+                    "saveImageToGallery" -> {
+                        val fileName = call.argument<String>("fileName") ?: "odohud_trip.png"
+                        val pngBytes = call.argument<ByteArray>("pngBytes")
+                        if (pngBytes == null) {
+                            result.error("SAVE_IMAGE_ERROR", "Missing image bytes", null)
+                        } else {
+                            try {
+                                val saved = HudNotificationHelper.saveImageToGallery(
+                                    this,
+                                    fileName,
+                                    pngBytes
+                                )
+                                result.success(saved)
+                            } catch (e: Exception) {
+                                result.error("SAVE_IMAGE_ERROR", e.message, null)
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

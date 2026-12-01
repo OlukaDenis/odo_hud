@@ -5,10 +5,11 @@ import 'package:intl/intl.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../data/models/trip_record.dart';
+import 'minimal_route_map_preview.dart';
 
-/// Minimalistic, uncluttered trip card displaying only the essentials:
-/// Ride Mode icon (Car / Motorbike), title, date + compact duration,
-/// and primary distance. Full stats & route map open in TripDetailScreen.
+/// Minimalistic, editorial trip card featuring a full-card-height vector route
+/// mini-map on the left edge, the vehicle mode icon inline before the title,
+/// compact date + duration metadata, and tabular primary distance.
 class MinimalTripCard extends StatelessWidget {
   final TripRecord trip;
   final HudTheme theme;
@@ -45,107 +46,139 @@ class MinimalTripCard extends StatelessWidget {
         : trip.durationSeconds;
     final dateStr = DateFormat('EEE, MMM d').format(trip.startTime);
     final durationStr = _formatCompactDuration(durationSec);
+    final routePoints = trip.routePoints;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-        child: InkWell(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+          side: theme.cardBorderSide,
+        ),
+        child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
           },
           onLongPress: onDelete,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-              border: Border.fromBorderSide(theme.cardBorderSide),
-            ),
+          child: IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Ride Mode Icon Badge (Car / Motorbike)
+                // Full-card-height vector route mini-map on the left
+                MinimalRouteMapPreview(
+                  routePoints: routePoints,
+                  theme: theme,
+                  width: 78,
+                  strokeWidth: 2.0,
+                  padding: 8.0,
+                ),
+                // Hairline separator between mini-map and content
                 Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: theme.isDarkMode
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.045),
-                    borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-                  ),
-                  child: Icon(
-                    mode.icon,
-                    size: 19,
-                    color: theme.textColor.withValues(alpha: 0.85),
+                  width: 0.7,
+                  color: theme.textColor.withValues(
+                    alpha: theme.isDarkMode ? 0.08 : 0.07,
                   ),
                 ),
-                const SizedBox(width: 12),
 
-                // Title & Date · Duration
+                // Right Content: Vehicle Icon + Title, Date · Duration, Distance + Chevron
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        trip.title.isEmpty ? 'Recorded Trip' : trip.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textColor,
-                          letterSpacing: -0.1,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    mode.icon,
+                                    size: 15,
+                                    color: theme.subtitleColor
+                                        .withValues(alpha: 0.9),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      trip.title.isEmpty
+                                          ? 'Recorded Trip'
+                                          : trip.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textColor,
+                                        letterSpacing: -0.1,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$dateStr  ·  $durationStr',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.subtitleColor,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '$dateStr  ·  $durationStr',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.subtitleColor,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
+                        const SizedBox(width: 8),
 
-                // Primary Distance + Subtle Chevron
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      dist.toStringAsFixed(1),
-                      style: theme.getTelemetryTextStyle(
-                        fontSize: 16,
-                        color: theme.textColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                        // Primary Distance + Subtle Chevron
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              dist.toStringAsFixed(1),
+                              style: theme
+                                  .getTelemetryTextStyle(
+                                    fontSize: 16,
+                                    color: theme.textColor,
+                                    fontWeight: FontWeight.w700,
+                                  )
+                                  .copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              distUnit,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.subtitleColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: theme.subtitleColor.withValues(alpha: 0.55),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 3),
-                    Text(
-                      distUnit,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: theme.subtitleColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: theme.subtitleColor.withValues(alpha: 0.6),
+                  ),
                 ),
               ],
             ),

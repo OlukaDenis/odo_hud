@@ -26,8 +26,13 @@ import 'trip_detail_screen.dart';
 /// and filtered CSV Export / Import backup actions.
 class TripHistoryScreen extends ConsumerStatefulWidget {
   final Stream<List<TripRecord>>? tripsStream;
+  final bool embeddedInShell;
 
-  const TripHistoryScreen({super.key, this.tripsStream});
+  const TripHistoryScreen({
+    super.key,
+    this.tripsStream,
+    this.embeddedInShell = false,
+  });
 
   @override
   ConsumerState<TripHistoryScreen> createState() => _TripHistoryScreenState();
@@ -158,17 +163,20 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
             elevation: 0,
             scrolledUnderElevation: 0,
             centerTitle: false,
-            leading: IconButton(
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: theme.textColor,
-                size: 19,
-              ),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).pop();
-              },
-            ),
+            automaticallyImplyLeading: !widget.embeddedInShell,
+            leading: widget.embeddedInShell
+                ? null
+                : IconButton(
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: theme.textColor,
+                      size: 19,
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).pop();
+                    },
+                  ),
             title: Text(
               'Trip Summary',
               style: theme.getTelemetryTextStyle(

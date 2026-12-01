@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/hud_theme.dart';
 import '../../models/oem_brand.dart';
+import '../../providers/theme_provider.dart';
 import '../../services/permission_service.dart';
 
-class OemGuideModal extends StatefulWidget {
+class OemGuideModal extends ConsumerStatefulWidget {
   const OemGuideModal({super.key});
 
   static Future<void> show(BuildContext context) {
+    HapticFeedback.selectionClick();
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -16,258 +21,257 @@ class OemGuideModal extends StatefulWidget {
   }
 
   @override
-  State<OemGuideModal> createState() => _OemGuideModalState();
+  ConsumerState<OemGuideModal> createState() => _OemGuideModalState();
 }
 
-class _OemGuideModalState extends State<OemGuideModal> {
+class _OemGuideModalState extends ConsumerState<OemGuideModal> {
   int _selectedBrandIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final theme = ref.watch(hudThemeProvider);
     final brand = OemBrand.supportedBrands[_selectedBrandIndex];
-    final primary = Theme.of(context).colorScheme.primary;
-    final isPrimaryDark = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark;
+    final accent = theme.speedNormal;
+    final onAccent =
+        accent.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+    final sheetBg =
+        theme.isDarkMode ? const Color(0xFF11141B) : const Color(0xFFFFFFFF);
+    final dividerColor = theme.textColor.withValues(
+      alpha: theme.isDarkMode ? 0.08 : 0.07,
+    );
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.82,
-      decoration: const BoxDecoration(
-        color: AppColors.charcoal,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: AppColors.defaultCardBorder, width: 2),
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: MediaQuery.sizeOf(context).height * 0.78,
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          border: Border(
+            top: BorderSide(color: theme.cardBorderColor, width: 0.9),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
-              width: 48,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Drag handle
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 10),
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.textColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
-          ),
 
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Background Settings Tips',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Keep GPS tracking active during your trip',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white60,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-
-          // Device Brand Selector Tabs
-          SizedBox(
-            height: 48,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: OemBrand.supportedBrands.length,
-              itemBuilder: (context, index) {
-                final isSelected = index == _selectedBrandIndex;
-                final b = OemBrand.supportedBrands[index];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      b.brandName.split(' ')[0],
-                      style: TextStyle(
-                        color: isSelected ? Colors.black : Colors.white70,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    selected: isSelected,
-                    selectedColor: primary,
-                    backgroundColor: const Color(0xFF1E1E1E),
-                    onSelected: (val) {
-                      if (val) setState(() => _selectedBrandIndex = index);
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Steps Content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 12, 12),
+              child: Row(
                 children: [
-                  Text(
-                    brand.brandName,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: primary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.warningAmber.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.warningAmber.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: AppColors.warningAmber, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            brand.notes,
-                            style: const TextStyle(
-                              color: AppColors.warningAmber,
-                              fontSize: 13,
-                              height: 1.3,
-                            ),
+                        Text(
+                          'Background Tips',
+                          style: theme.getTelemetryTextStyle(
+                            fontSize: 19,
+                            color: theme.textColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Keep GPS tracking active during your trip',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.subtitleColor,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Follow these steps:',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: theme.subtitleColor,
+                      size: 20,
                     ),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                  const SizedBox(height: 12),
-                  ...brand.steps.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final step = entry.value;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: primary.withValues(alpha: 0.2),
-                              border: Border.all(
-                                color: primary,
-                              ),
-                            ),
-                            child: Text(
-                              '$idx',
-                              style: TextStyle(
-                                color: primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              step,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
                 ],
               ),
             ),
-          ),
 
-          // Actions
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.defaultCardBorder),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.settings_outlined, size: 18),
-                    label: const Text('Phone Settings'),
-                    onPressed: () {
-                      PermissionService.instance.openAppSettingsPage();
+            // Brand Selector Pills
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: OemBrand.supportedBrands.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final isSelected = index == _selectedBrandIndex;
+                  final b = OemBrand.supportedBrands[index];
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedBrandIndex = index);
                     },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: isPrimaryDark ? Colors.white : Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? accent
+                            : theme.cardBackgroundColor,
+                        borderRadius:
+                            BorderRadius.circular(HudTheme.cardRadius),
+                        border: isSelected
+                            ? null
+                            : Border.fromBorderSide(theme.cardBorderSide),
+                      ),
+                      child: Center(
+                        child: Text(
+                          b.brandName.split(' ')[0],
+                          style: TextStyle(
+                            color: isSelected ? onAccent : theme.textColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Got It',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Steps List
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  Text(
+                    brand.brandName.toUpperCase(),
+                    style: TextStyle(
+                      color: theme.subtitleColor.withValues(alpha: 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.9,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: theme.cardBackgroundColor,
+                      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                      border: Border.fromBorderSide(theme.cardBorderSide),
+                    ),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < brand.steps.length; i++) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    brand.steps[i],
+                                    style: TextStyle(
+                                      color: theme.textColor,
+                                      fontSize: 13.5,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (i < brand.steps.length - 1)
+                            Divider(
+                              height: 1,
+                              thickness: 0.7,
+                              indent: 14,
+                              endIndent: 14,
+                              color: dividerColor,
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
-          ),
-        ],
+
+            // Bottom Action Button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: SizedBox(
+                height: 48,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: onAccent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                    ),
+                  ),
+                  icon: Icon(Icons.settings_outlined, size: 18, color: onAccent),
+                  label: Text(
+                    'Open App Settings',
+                    style: TextStyle(
+                      color: onAccent,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    PermissionService.instance.openAppSettingsPage();
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

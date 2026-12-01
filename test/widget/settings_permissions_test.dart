@@ -2,58 +2,114 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:odo_hud/ui/screens/permissions_screen.dart';
+import 'package:odo_hud/ui/screens/settings/about_settings_screen.dart';
+import 'package:odo_hud/ui/screens/settings/display_settings_screen.dart';
+import 'package:odo_hud/ui/screens/settings/privacy_policy_screen.dart';
+import 'package:odo_hud/ui/screens/settings/units_settings_screen.dart';
 import 'package:odo_hud/ui/screens/settings_screen.dart';
 
 void main() {
   group('Settings & Permissions Screen Tests', () {
-    testWidgets('SettingsScreen renders speed units at top and section cards',
-        (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: SettingsScreen(),
+    testWidgets(
+      'SettingsScreen renders modular hub with Units, Display, inline cards, and About',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: SettingsScreen(),
+            ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // Verify Units & Scale Card is present on top
-      expect(find.text('UNITS & SCALE'), findsOneWidget);
-      expect(find.text('Speed Unit'), findsOneWidget);
-      expect(find.text('Distance Unit'), findsOneWidget);
-      expect(find.text('KM/H'), findsOneWidget);
-      expect(find.text('km'), findsOneWidget);
+        // Top Preferences hub links
+        expect(find.text('Settings'), findsOneWidget);
+        expect(find.text('PREFERENCES'), findsOneWidget);
+        expect(find.text('Units'), findsOneWidget);
+        expect(find.text('Display'), findsOneWidget);
 
-      // Verify Speed Calibration Card
-      expect(find.text('CALIBRATION'), findsOneWidget);
-      expect(find.text('Speed Offset'), findsOneWidget);
+        // Inline cards kept directly on SettingsScreen
+        expect(find.text('CALIBRATION'), findsOneWidget);
+        expect(find.text('Speed Offset'), findsOneWidget);
+        expect(find.text('ALERTS'), findsOneWidget);
+        expect(find.text('Speed Limits'), findsOneWidget);
 
-      // Verify Display Card
-      await tester.scrollUntilVisible(
-        find.text('Floating HUD'),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('DISPLAY'), findsOneWidget);
-      expect(find.text('Appearance'), findsOneWidget);
-      expect(find.text('Dark'), findsOneWidget);
-      expect(find.text('Speed Font'), findsOneWidget);
-      expect(find.text('Colors'), findsOneWidget);
-      expect(find.text('Floating HUD'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('About OdoHUD'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
 
-      // Scroll down to alerts, permissions, and data
-      await tester.scrollUntilVisible(
-        find.text('Permissions & Overlay'),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
+        expect(find.text('SYSTEM'), findsOneWidget);
+        expect(find.text('Permissions & Overlay'), findsOneWidget);
+        expect(find.text('DATA'), findsOneWidget);
+        expect(find.text('Export Trips (CSV)'), findsOneWidget);
+        expect(find.text('Import Trips (CSV)'), findsOneWidget);
+        expect(find.text('ABOUT'), findsOneWidget);
+        expect(find.text('About OdoHUD'), findsOneWidget);
+      },
+    );
 
-      expect(find.text('ALERTS'), findsOneWidget);
-      expect(find.text('Speed Limits'), findsOneWidget);
-      expect(find.text('SYSTEM'), findsOneWidget);
-      expect(find.text('Permissions & Overlay'), findsOneWidget);
-    });
+    testWidgets(
+      'UnitsSettingsScreen and DisplaySettingsScreen render their dedicated controls',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: UnitsSettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Units'), findsOneWidget);
+        expect(find.text('Speed Unit'), findsOneWidget);
+        expect(find.text('Max Speed Scale'), findsOneWidget);
+        expect(find.text('Distance Unit'), findsOneWidget);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: DisplaySettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Display'), findsOneWidget);
+        expect(find.text('Speedometer Skin'), findsOneWidget);
+        expect(find.text('Map Theme'), findsOneWidget);
+        expect(find.text('Appearance'), findsOneWidget);
+        expect(find.text('Speed Font'), findsOneWidget);
+        expect(find.text('Colors'), findsOneWidget);
+        expect(find.text('Floating HUD'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AboutSettingsScreen renders description, Replay App Tour, and opens Privacy Policy',
+      (tester) async {
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: AboutSettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('About'), findsOneWidget);
+        expect(find.text('OdoHUD'), findsOneWidget);
+        expect(find.textContaining('offline-first GPS odometer'), findsOneWidget);
+        expect(find.text('Privacy Policy'), findsOneWidget);
+        expect(find.text('Replay App Tour'), findsOneWidget);
+
+        await tester.tap(find.text('Privacy Policy'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
+        expect(find.text('100% On-Device Storage'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('No Ads or Third-Party Tracking'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('No Ads or Third-Party Tracking'), findsOneWidget);
+      },
+    );
 
     testWidgets('PermissionsScreen renders detailed system and OEM tuning',
         (tester) async {
@@ -67,10 +123,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify Screen Header
       expect(find.text('Permissions'), findsOneWidget);
-
-      // Verify Detailed Permission Items
       expect(find.text('GPS Location'), findsOneWidget);
       expect(find.text('Notifications'), findsOneWidget);
       expect(find.text('Battery Whitelist'), findsOneWidget);

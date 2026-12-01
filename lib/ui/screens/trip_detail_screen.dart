@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -11,6 +12,8 @@ import '../../data/models/trip_record.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/geocoding_service.dart';
 import '../widgets/trip_route_map_card.dart';
+import '../widgets/trip_speed_chart_card.dart';
+import 'trip_share_screen.dart';
 
 class TripDetailScreen extends ConsumerStatefulWidget {
   final TripRecord trip;
@@ -194,45 +197,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     );
   }
 
-  void _shareSummary(bool isMetric) {
-    final dist = isMetric
-        ? '${_trip.distanceKm.toStringAsFixed(2)} km'
-        : '${UnitConverter.kmToMiles(_trip.distanceKm).toStringAsFixed(2)} mi';
-    final movingTime = UnitConverter.formatMovingTime(
-      _trip.movingDurationSeconds > 0
-          ? _trip.movingDurationSeconds
-          : _trip.durationSeconds,
-    );
-    final avgSpd = isMetric
-        ? '${_trip.avgSpeedKmh.toStringAsFixed(1)} km/h'
-        : '${UnitConverter.kmhToMph(_trip.avgSpeedKmh).toStringAsFixed(1)} mph';
-    final maxSpd = isMetric
-        ? '${_trip.topSpeedKmh.toStringAsFixed(1)} km/h'
-        : '${UnitConverter.kmhToMph(_trip.topSpeedKmh).toStringAsFixed(1)} mph';
-
-    final text = '${_trip.title.isEmpty ? 'Recorded Trip' : _trip.title} (${_trip.resolvedRideMode.label})\n'
-        'Distance: $dist\n'
-        'Moving Time: $movingTime\n'
-        'Avg Speed: $avgSpd (Peak: $maxSpd)\n'
-        'Tracked with OdoHUD';
-
-    Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.mediumImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFF1E1E1E),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-        ),
-        content: const Text(
-          'Trip summary copied to clipboard',
-          style: TextStyle(color: Colors.white, fontSize: 13),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(hudThemeProvider);
@@ -294,13 +258,24 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Copy summary',
+            tooltip: 'Share trip',
             icon: Icon(
               Icons.ios_share_rounded,
               color: theme.subtitleColor,
               size: 20,
             ),
-            onPressed: () => _shareSummary(isMetric),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              try {
+                context.push('/history/share', extra: _trip);
+              } catch (_) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => TripShareScreen(trip: _trip),
+                  ),
+                );
+              }
+            },
           ),
           IconButton(
             tooltip: 'Delete trip',
@@ -330,7 +305,15 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 3. Editorial 2×2 KPI Grid (matching Ride Summary)
+          // 3. Interactive Speed-over-Time Line Graph
+          TripSpeedChartCard(
+            trip: _trip,
+            theme: theme,
+            isMetric: isMetric,
+          ),
+          const SizedBox(height: 12),
+
+          // 4. Editorial 2×2 KPI Grid (matching Trip Summary)
           _buildKpiGrid(
             dist: dist,
             distUnit: distUnit,
