@@ -200,4 +200,26 @@ class NativeHudService {
       return null;
     }
   }
+
+  /// Saves PNG bytes into `Pictures/OdoHUD/<fileName>` via Android MediaStore.
+  Future<Map<String, String>?> saveImageToGallery({
+    required String fileName,
+    required Uint8List pngBytes,
+  }) async {
+    if (!_isAndroid) return null;
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'saveImageToGallery',
+        {
+          'fileName': fileName,
+          'pngBytes': pngBytes,
+        },
+      );
+      if (result == null) return null;
+      return result.map((k, v) => MapEntry(k, v?.toString() ?? ''));
+    } catch (e) {
+      debugPrint('NativeHudService.saveImageToGallery failed: $e');
+      return null;
+    }
+  }
 }

@@ -13,6 +13,9 @@ class DashboardPortraitLayout extends StatelessWidget {
   final VoidCallback onToggleHud;
   final VoidCallback onToggleOrientation;
   final VoidCallback? onSelectSkin;
+  final GlobalKey? speedTourKey;
+  final GlobalKey? rideModeTourKey;
+  final GlobalKey? telemetryGridTourKey;
 
   const DashboardPortraitLayout({
     super.key,
@@ -23,6 +26,9 @@ class DashboardPortraitLayout extends StatelessWidget {
     required this.onToggleHud,
     required this.onToggleOrientation,
     this.onSelectSkin,
+    this.speedTourKey,
+    this.rideModeTourKey,
+    this.telemetryGridTourKey,
   });
 
   @override
@@ -33,18 +39,20 @@ class DashboardPortraitLayout extends StatelessWidget {
 
     return Column(
       children: [
-        // Upper 3/4 (75%): Dominant Speedometer / Map Skin + Floating Ride Mode Switch
+        // Dominant Speedometer / Map Skin + Floating Ride Mode Switch
         Expanded(
-          flex: 3,
           child: Stack(
             children: [
               Positioned.fill(
-                child: SpeedDisplay(
-                  currentSpeed: currentSpeed,
-                  speedKmh: telemetry.displaySpeedKmh,
-                  isMetric: isMetric,
-                  theme: theme,
-                  onTap: onSelectSkin,
+                child: KeyedSubtree(
+                  key: speedTourKey,
+                  child: SpeedDisplay(
+                    currentSpeed: currentSpeed,
+                    speedKmh: telemetry.displaySpeedKmh,
+                    isMetric: isMetric,
+                    theme: theme,
+                    onTap: onSelectSkin,
+                  ),
                 ),
               ),
               Positioned(
@@ -52,16 +60,19 @@ class DashboardPortraitLayout extends StatelessWidget {
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: RideModeSwitch(theme: theme),
+                  child: KeyedSubtree(
+                    key: rideModeTourKey,
+                    child: RideModeSwitch(theme: theme),
+                  ),
                 ),
               ),
             ],
           ),
         ),
 
-        // Lower 1/4 (25%): Compact 2×2 Telemetry Cards Grid
-        Expanded(
-          flex: 1,
+        // Compact 3-Metric Single-Row Strip (Distance | Time | Max Speed)
+        KeyedSubtree(
+          key: telemetryGridTourKey,
           child: AuxiliaryGrid(
             telemetry: telemetry,
             theme: theme,

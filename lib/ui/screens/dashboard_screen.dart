@@ -8,30 +8,52 @@ import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../data/models/trip_record.dart';
+import '../../providers/dashboard_tour_provider.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../widgets/action_bar.dart';
 import '../widgets/compass/compass_bottom_sheet.dart';
 import '../widgets/dashboard_landscape_layout.dart';
 import '../widgets/dashboard_portrait_layout.dart';
+import '../widgets/dashboard_tour_overlay.dart';
 import '../widgets/speed_skin_selection_sheet.dart';
 import '../widgets/top_status_bar.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+  final bool embeddedInShell;
+  final GlobalKey? tripsNavTourKey;
+
+  const DashboardScreen({
+    super.key,
+    this.embeddedInShell = false,
+    this.tripsNavTourKey,
+  });
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  final GlobalKey _speedTourKey = GlobalKey();
+  final GlobalKey _rideModeTourKey = GlobalKey();
+  final GlobalKey _actionBarTourKey = GlobalKey();
+  final GlobalKey _telemetryGridTourKey = GlobalKey();
+  final GlobalKey _topBarTourKey = GlobalKey();
+  final GlobalKey _tripSummaryTourKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     // Enable immersive fullscreen mode (hide system status bar & nav bar)
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    // Keep screen awake during active rides
+    // Keep screen awake during active trips
     WakelockPlus.enable();
+    // Start interactive spotlight tour on first visit after onboarding
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(dashboardTourProvider.notifier).startTourIfPending();
+      }
+    });
   }
 
   @override
@@ -396,95 +418,176 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
+  List<TourSpotlightStep> get _tourSteps => [
+        TourSpotlightStep(
+          targetKey: _speedTourKey,
+          title: 'Speedometer & Skins',
+          description:
+              'Tap anywhere on the speedometer to switch between Digital, Classic, Cockpit, and live Map skins.',
+          icon: Icons.speed_rounded,
+        ),
+        TourSpotlightStep(
+          targetKey: _rideModeTourKey,
+          title: 'Car & Motorbike Modes',
+          description:
+              'Switch vehicle profiles with independent speed alerts and gauge scales. Locks automatically once a trip starts.',
+          icon: Icons.two_wheeler_rounded,
+        ),
+        TourSpotlightStep(
+          targetKey: _actionBarTourKey,
+          title: 'Start & Control Trips',
+          description:
+              'Tap Start to begin GPS tracking, pause during stops, or finish to save your trip with route and addresses.',
+          icon: Icons.play_arrow_rounded,
+        ),
+        TourSpotlightStep(
+          targetKey: _telemetryGridTourKey,
+          title: 'Live Telemetry Grid',
+          description:
+              'Track real-time Trip Distance, Moving Time, Average Speed, and Max Speed at a glance.',
+          icon: Icons.grid_view_rounded,
+        ),
+        TourSpotlightStep(
+          targetKey: _topBarTourKey,
+          title: 'Quick Controls Toolbar',
+          description:
+              'Open Compass, flip windshield HUD mirror, rotate orientation, enter fullscreen, or open Settings.',
+          icon: Icons.tune_rounded,
+        ),
+        TourSpotlightStep(
+          targetKey: widget.tripsNavTourKey ?? _tripSummaryTourKey,
+          title: 'Trip Summary & Backup',
+          description:
+              'View total distance, charts, route maps, filter by date or vehicle, and export or import CSV backups.',
+          icon: Icons.route_rounded,
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final telemetry = ref.watch(telemetryProvider);
     final theme = ref.watch(hudThemeProvider);
+    final tourState = ref.watch(dashboardTourProvider);
     final isMetric = theme.isMetric;
 
     return Scaffold(
       backgroundColor: theme.backgroundColor,
-      body: SafeArea(
-        child: Transform(
-          alignment: Alignment.center,
-          transform: telemetry.isHudMirrored
-              ? Matrix4.diagonal3Values(-1.0, 1.0, 1.0)
-              : Matrix4.identity(),
-          child: OrientationBuilder(
-            builder: (context, orientation) {
-              final isLandscape = orientation == Orientation.landscape;
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Transform(
+              alignment: Alignment.center,
+              transform: telemetry.isHudMirrored
+                  ? Matrix4.diagonal3Values(-1.0, 1.0, 1.0)
+                  : Matrix4.identity(),
+              child: OrientationBuilder(
+                builder: (context, orientation) {
+                  final isLandscape = orientation == Orientation.landscape;
 
-              final actionBar = ActionBar(
-                isRecordingTrip: telemetry.isRecordingTrip,
-                onToggleRecording: _handleToggleRecording,
-                isTripPaused: telemetry.isTripPaused,
-                onTogglePause: () => ref
-                    .read(telemetryProvider.notifier)
-                    .togglePauseTripRecording(),
-                onResetTrip: _confirmResetTrip,
-                theme: theme,
-              );
+                  final actionBar = KeyedSubtree(
+                    key: _actionBarTourKey,
+                    child: ActionBar(
+                      isRecordingTrip: telemetry.isRecordingTrip,
+                      onToggleRecording: _handleToggleRecording,
+                      isTripPaused: telemetry.isTripPaused,
+                      onTogglePause: () => ref
+                          .read(telemetryProvider.notifier)
+                          .togglePauseTripRecording(),
+                      onResetTrip: _confirmResetTrip,
+                      theme: theme,
+                    ),
+                  );
 
-              return Column(
-                children: [
-                  // Top Toolbar (Live GPS status, active trip pill, trip history & settings)
-                  TopStatusBar(
-                    isGpsLocked: telemetry.isGpsLocked,
-                    gpsAccuracyMeters: telemetry.gpsAccuracyMeters,
-                    theme: theme,
-                    onOpenSettings: _openSettings,
-                    onOpenTripHistory: _openTripHistory,
-                    onOpenFullscreen: _openFullscreen,
-                    onOpenCompass: () => CompassBottomSheet.show(context),
-                    isRecordingTrip: telemetry.isRecordingTrip,
-                    isTripPaused: telemetry.isTripPaused,
-                    recordedTripSeconds: telemetry.recordedTripSeconds,
-                    recordedTripDistanceKm: telemetry.recordedTripDistanceKm,
-                    isLandscape: isLandscape,
-                    isHudMirrored: telemetry.isHudMirrored,
-                    onToggleHud: () =>
-                        ref.read(telemetryProvider.notifier).toggleHudMirror(),
-                    onToggleOrientation: () => _toggleOrientation(isLandscape),
-                    onSelectSkin: _openSkinSelection,
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: isLandscape
-                        ? DashboardLandscapeLayout(
-                            telemetry: telemetry,
-                            theme: theme,
-                            isMetric: isMetric,
-                            isLandscape: isLandscape,
-                            actionBar: actionBar,
-                            onToggleHud: () => ref
-                                .read(telemetryProvider.notifier)
-                                .toggleHudMirror(),
-                            onToggleOrientation: () =>
-                                _toggleOrientation(isLandscape),
-                            onSelectSkin: _openSkinSelection,
-                          )
-                        : DashboardPortraitLayout(
-                            telemetry: telemetry,
-                            theme: theme,
-                            isMetric: isMetric,
-                            isLandscape: isLandscape,
-                            onToggleHud: () => ref
-                                .read(telemetryProvider.notifier)
-                                .toggleHudMirror(),
-                            onToggleOrientation: () =>
-                                _toggleOrientation(isLandscape),
-                            onSelectSkin: _openSkinSelection,
-                          ),
-                  ),
+                  return Column(
+                    children: [
+                      // Top Toolbar (in Portrait inside shell, History & Settings live in bottom nav)
+                      KeyedSubtree(
+                        key: _topBarTourKey,
+                        child: TopStatusBar(
+                          isGpsLocked: telemetry.isGpsLocked,
+                          gpsAccuracyMeters: telemetry.gpsAccuracyMeters,
+                          theme: theme,
+                          onOpenSettings:
+                              (widget.embeddedInShell && !isLandscape)
+                                  ? null
+                                  : _openSettings,
+                          onOpenTripHistory:
+                              (widget.embeddedInShell && !isLandscape)
+                                  ? null
+                                  : _openTripHistory,
+                          onOpenFullscreen: _openFullscreen,
+                          onOpenCompass: () => CompassBottomSheet.show(context),
+                          isRecordingTrip: telemetry.isRecordingTrip,
+                          isTripPaused: telemetry.isTripPaused,
+                          recordedTripSeconds: telemetry.recordedTripSeconds,
+                          recordedTripDistanceKm:
+                              telemetry.recordedTripDistanceKm,
+                          isLandscape: isLandscape,
+                          isHudMirrored: telemetry.isHudMirrored,
+                          onToggleHud: () => ref
+                              .read(telemetryProvider.notifier)
+                              .toggleHudMirror(),
+                          onToggleOrientation: () =>
+                              _toggleOrientation(isLandscape),
+                          onSelectSkin: _openSkinSelection,
+                          historyButtonKey: _tripSummaryTourKey,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: isLandscape
+                            ? DashboardLandscapeLayout(
+                                telemetry: telemetry,
+                                theme: theme,
+                                isMetric: isMetric,
+                                isLandscape: isLandscape,
+                                actionBar: actionBar,
+                                onToggleHud: () => ref
+                                    .read(telemetryProvider.notifier)
+                                    .toggleHudMirror(),
+                                onToggleOrientation: () =>
+                                    _toggleOrientation(isLandscape),
+                                onSelectSkin: _openSkinSelection,
+                              )
+                            : DashboardPortraitLayout(
+                                telemetry: telemetry,
+                                theme: theme,
+                                isMetric: isMetric,
+                                isLandscape: isLandscape,
+                                onToggleHud: () => ref
+                                    .read(telemetryProvider.notifier)
+                                    .toggleHudMirror(),
+                                onToggleOrientation: () =>
+                                    _toggleOrientation(isLandscape),
+                                onSelectSkin: _openSkinSelection,
+                                speedTourKey: _speedTourKey,
+                                rideModeTourKey: _rideModeTourKey,
+                                telemetryGridTourKey: _telemetryGridTourKey,
+                              ),
+                      ),
 
-                  // Bottom Action Bar (rendered at bottom in Portrait; nested under grid in Landscape)
-                  if (!isLandscape) actionBar,
-                  const SizedBox(height: 16),
-                ],
-              );
-            },
+                      // Bottom Action Bar (rendered at bottom in Portrait; nested under grid in Landscape)
+                      if (!isLandscape) actionBar,
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
-        ),
+          if (tourState.isActive)
+            Positioned.fill(
+              child: DashboardTourOverlay(
+                steps: _tourSteps,
+                currentStep: tourState.currentStep,
+                theme: theme,
+                onNext: () =>
+                    ref.read(dashboardTourProvider.notifier).nextStep(),
+                onSkip: () =>
+                    ref.read(dashboardTourProvider.notifier).skipTour(),
+              ),
+            ),
+        ],
       ),
     );
   }

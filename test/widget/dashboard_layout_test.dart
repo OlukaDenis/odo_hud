@@ -111,7 +111,7 @@ void main() {
     });
 
     testWidgets(
-      'AuxiliaryGrid renders all 4 telemetry tiles including Max Speed',
+      'AuxiliaryGrid renders 3-metric single-row strip (Distance, Time, Max Speed)',
       (tester) async {
         const telemetry = TelemetryState(
           tripDistanceKm: 34.8,
@@ -127,7 +127,7 @@ void main() {
             home: Scaffold(
               body: SizedBox(
                 width: 400,
-                height: 400,
+                height: 120,
                 child: AuxiliaryGrid(
                   telemetry: telemetry,
                   theme: testTheme,
@@ -138,14 +138,12 @@ void main() {
           ),
         );
 
-        // Verify all 4 telemetry metric cards
-        expect(find.text('Trip Distance'), findsOneWidget);
+        // Verify all 3 telemetry strip columns
+        expect(find.text('DISTANCE'), findsOneWidget);
         expect(find.text('34.8'), findsOneWidget);
-        expect(find.text('Moving Time'), findsOneWidget);
+        expect(find.text('TIME'), findsOneWidget);
         expect(find.text('00:42:15'), findsOneWidget);
-        expect(find.text('Average Speed'), findsOneWidget);
-        expect(find.text('52'), findsOneWidget);
-        expect(find.text('Max Speed'), findsOneWidget);
+        expect(find.text('MAX SPEED'), findsOneWidget);
         expect(find.text('96'), findsOneWidget);
       },
     );

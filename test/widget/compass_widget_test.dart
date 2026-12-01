@@ -79,11 +79,11 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify bottom sheet contents
-        expect(find.text('Compass & Navigation'), findsOneWidget);
+        expect(find.text('Compass'), findsNWidgets(2));
         expect(find.text('NW · North-West'), findsOneWidget);
         expect(find.text('1250 m'), findsOneWidget);
-        expect(find.text('± 3.5 m'), findsOneWidget);
-        expect(find.text('Signal Locked'), findsOneWidget);
+        expect(find.text('GPS ACCURACY'), findsOneWidget);
+        expect(find.text('±4 m'), findsOneWidget);
         expect(find.text('0.3476° N, 32.5825° E'), findsOneWidget);
       },
     );

@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/hud_theme.dart';
 import '../../data/database/isar_service.dart';
 import '../../providers/permissions_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/native_hud_service.dart';
 import '../widgets/oem_guide_modal.dart';
+import '../widgets/onboarding_progress_dots.dart';
+import '../widgets/settings/settings_section_primitives.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   final VoidCallback onFinish;
@@ -21,31 +26,58 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
+    with WidgetsBindingObserver {
+  static const int _totalSteps = 4;
+
   late final PageController _pageController;
   late int _currentStep;
+  bool _isSubmitting = false;
+  bool _overlayGranted = false;
 
   @override
   void initState() {
     super.initState();
-    _currentStep = widget.initialStep.clamp(0, 3);
+    WidgetsBinding.instance.addObserver(this);
+    _currentStep = widget.initialStep.clamp(0, _totalSteps - 1);
     _pageController = PageController(initialPage: _currentStep);
+    _refreshOverlayPermission();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
   }
 
-  bool _isSubmitting = false;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(permissionStatusProvider);
+      _refreshOverlayPermission();
+    }
+  }
+
+  Future<void> _refreshOverlayPermission() async {
+    final granted = await NativeHudService.instance.hasOverlayPermission();
+    if (mounted) {
+      setState(() => _overlayGranted = granted);
+    }
+  }
+
+  void _goToPage(int page) {
+    HapticFeedback.selectionClick();
+    _pageController.animateToPage(
+      page.clamp(0, _totalSteps - 1),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   void _nextPage() {
-    if (_currentStep < 3) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+    if (_currentStep < _totalSteps - 1) {
+      _goToPage(_currentStep + 1);
     } else {
       _finishOnboarding();
     }
@@ -68,16 +100,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget build(BuildContext context) {
     final permissionAsync = ref.watch(permissionStatusProvider);
     final theme = ref.watch(hudThemeProvider);
-    final primaryColor = theme.primaryColor;
+    final accent = theme.speedNormal;
+    final onAccent =
+        accent.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+
+    final locGranted = permissionAsync.maybeWhen(
+      data: (d) => d.locationWhenInUse,
+      orElse: () => false,
+    );
+    final notifGranted = permissionAsync.maybeWhen(
+      data: (d) => d.notification,
+      orElse: () => false,
+    );
+    final batteryIgnored = permissionAsync.maybeWhen(
+      data: (d) => d.batteryOptimizationIgnored,
+      orElse: () => false,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.amoledBlack,
       body: SafeArea(
         child: Column(
           children: [
-            // Top Bar with clean indicator
+            // Top bar: brand mark + Skip button on intro slides
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+              padding: const EdgeInsets.fromLTRB(20, 14, 16, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -91,203 +138,174 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           width: 24,
                           height: 24,
                           fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Icon(
+                            Icons.speed_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        widget.initialStep > 0
-                            ? 'Permissions Setup'
-                            : 'Welcome to OdoHUD',
+                      const Text(
+                        'OdoHUD',
                         style: TextStyle(
-                          color: primaryColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
                         ),
                       ),
                     ],
                   ),
-                  Text(
-                    'Step ${_currentStep + 1} of 4',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                  if (_currentStep < _totalSteps - 1)
+                    TextButton(
+                      onPressed: () => _goToPage(_totalSteps - 1),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white60,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                      ),
+                      child: const Text(
+                        'Skip',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 36),
                 ],
               ),
             ),
 
-            // Progress Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: (_currentStep + 1) / 4,
-                  backgroundColor: AppColors.charcoal,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    primaryColor,
-                  ),
-                  minHeight: 4,
-                ),
-              ),
-            ),
-
-            // Wizard Step Pages
+            // Slides
             Expanded(
               child: PageView(
                 controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (page) => setState(() => _currentStep = page),
                 children: [
-                  // Step 1: Location Tracking
-                  _buildStepCard(
-                    icon: Icons.location_on_rounded,
-                    title: 'Speed & Distance',
-                    subtitle: 'OdoHUD uses GPS to calculate your real-time speed, live heading, and trip mileage. Allow location access so tracking continues smoothly even when your phone is locked or running navigation.',
-                    statusText: permissionAsync.maybeWhen(
-                      data: (d) => d.locationWhenInUse
-                          ? (d.locationAlways
-                                ? 'Location access: Always allowed'
-                                : 'Location access: While in use')
-                          : 'Location access needed',
-                      orElse: () => 'Checking...',
-                    ),
-                    isGranted: permissionAsync.maybeWhen(
-                      data: (d) => d.locationWhenInUse,
-                      orElse: () => false,
-                    ),
-                    actionLabel: 'Allow Location Access',
-                    onAction: () async {
-                      await ref
-                          .read(permissionStatusProvider.notifier)
-                          .requestLocation();
-                    },
+                  _buildFeatureSlide(
+                    assetPath: 'assets/onboarding/onboarding_speed.jpg',
+                    fallbackIcon: Icons.speed_rounded,
+                    eyebrow: 'PRECISION COCKPIT',
+                    title: 'Live Speed & HUD Skins',
+                    description:
+                        'Switch seamlessly between Digital, Classic, Cockpit, and Map skins with Car & Motorbike modes.',
+                    accent: accent,
                   ),
-
-                  // Step 2: Foreground Notification Service
-                  _buildStepCard(
-                    icon: Icons.notifications_active_rounded,
-                    imageAsset: 'assets/notification_icon.png',
-                    title: 'Trip Notification',
-                    subtitle: 'A quiet, persistent notification shows your live speed and trip time in the background so Android doesn\'t stop recording mid-trip.',
-                    statusText: permissionAsync.maybeWhen(
-                      data: (d) => d.notification
-                          ? 'Notifications enabled'
-                          : 'Notification permission needed',
-                      orElse: () => 'Checking...',
-                    ),
-                    isGranted: permissionAsync.maybeWhen(
-                      data: (d) => d.notification,
-                      orElse: () => false,
-                    ),
-                    actionLabel: 'Allow Notifications',
-                    onAction: () async {
-                      await ref
-                          .read(permissionStatusProvider.notifier)
-                          .requestNotification();
-                    },
+                  _buildFeatureSlide(
+                    assetPath: 'assets/onboarding/onboarding_tracking.jpg',
+                    fallbackIcon: Icons.route_rounded,
+                    eyebrow: 'RESILIENT TELEMETRY',
+                    title: 'Background Trip Tracking',
+                    description:
+                        'Record GPS routes, start and stop addresses, and moving time smoothly with a quiet live notification.',
+                    accent: accent,
                   ),
-
-                  // Step 3: Battery Saver Exemption
-                  _buildStepCard(
-                    icon: Icons.battery_charging_full_rounded,
-                    title: 'Unrestricted Battery',
-                    subtitle: 'Phone battery savers often pause GPS tracking when your screen is locked. Setting OdoHUD to unrestricted ensures your speed and mileage keep recording smoothly.',
-                    statusText: permissionAsync.maybeWhen(
-                      data: (d) => d.batteryOptimizationIgnored
-                          ? 'Battery: Unrestricted'
-                          : 'Battery: Optimized (May pause GPS)',
-                      orElse: () => 'Checking...',
-                    ),
-                    isGranted: permissionAsync.maybeWhen(
-                      data: (d) => d.batteryOptimizationIgnored,
-                      orElse: () => false,
-                    ),
-                    actionLabel: 'Set to Unrestricted',
-                    onAction: () async {
-                      await ref
-                          .read(permissionStatusProvider.notifier)
-                          .requestBatteryOptimization();
-                    },
+                  _buildFeatureSlide(
+                    assetPath: 'assets/onboarding/onboarding_analytics.jpg',
+                    fallbackIcon: Icons.insights_rounded,
+                    eyebrow: '100% ON-DEVICE',
+                    title: 'Floating HUD & Insights',
+                    description:
+                        'Keep a draggable speed pill over navigation apps, view trip charts, and back up your trips via CSV.',
+                    accent: accent,
                   ),
-
-                  // Step 4: Phone-specific tips
-                  _buildStepCard(
-                    icon: Icons.smartphone_rounded,
-                    title: 'Phone Setup Tips',
-                    subtitle: 'Devices from Samsung, Xiaomi, and OnePlus like to close background apps. Check these quick settings so your trips never get cut short.',
-                    statusText: 'Tips available for your phone',
-                    isGranted: true,
-                    actionLabel: 'View Phone Tips',
-                    onAction: () => OemGuideModal.show(context),
+                  _buildUnifiedPermissionsSlide(
+                    theme: theme,
+                    accent: accent,
+                    locGranted: locGranted,
+                    notifGranted: notifGranted,
+                    batteryIgnored: batteryIgnored,
                   ),
                 ],
               ),
             ),
 
-            // Bottom Navigation Controls
+            // Progress dots + Bottom action controls
             Padding(
-              padding: const EdgeInsets.all(24),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_currentStep > 0)
-                    Expanded(
-                      flex: 1,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white70,
-                          side: const BorderSide(
-                            color: AppColors.defaultCardBorder,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        onPressed: () {
-                          _pageController.previousPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        },
-                        child: const Text('Back'),
-                      ),
-                    ),
-                  if (_currentStep > 0) const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: (ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark)
-                            ? Colors.white
-                            : Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: _nextPage,
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.black,
+                  OnboardingProgressDots(
+                    count: _totalSteps,
+                    currentIndex: _currentStep,
+                    activeColor: accent,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      if (_currentStep > 0) ...[
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white70,
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.14),
                               ),
-                            )
-                          : Text(
-                              _currentStep == 3 ? 'Get Started' : 'Next',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(HudTheme.cardRadius),
                               ),
                             ),
-                    ),
+                            onPressed: () => _goToPage(_currentStep - 1),
+                            child: const Text(
+                              'Back',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: onAccent,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(HudTheme.cardRadius),
+                              ),
+                            ),
+                            onPressed: _isSubmitting ? null : _nextPage,
+                            child: _isSubmitting
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: onAccent,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    _currentStep == _totalSteps - 1
+                                        ? (locGranted
+                                            ? 'Start Using OdoHUD'
+                                            : 'Continue Anyway')
+                                        : 'Next',
+                                    style: TextStyle(
+                                      color: onAccent,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -298,159 +316,236 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildStepCard({
-    required IconData icon,
-    String? imageAsset,
+  Widget _buildFeatureSlide({
+    required String assetPath,
+    required IconData fallbackIcon,
+    required String eyebrow,
     required String title,
-    required String subtitle,
-    required String statusText,
-    required bool isGranted,
-    required String actionLabel,
-    required VoidCallback onAction,
+    required String description,
+    required Color accent,
   }) {
-    final primaryColor = ref.watch(hudThemeProvider).primaryColor;
-    final isPrimaryDark = ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 16),
-          Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isGranted
-                    ? primaryColor.withValues(alpha: 0.15)
-                    : AppColors.warningAmber.withValues(alpha: 0.15),
-                border: Border.all(
-                  color: isGranted
-                      ? primaryColor
-                      : AppColors.warningAmber,
-                  width: 2,
+          Flexible(
+            flex: 5,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280, maxWidth: 280),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset(
+                  assetPath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 180,
+                    height: 180,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.25),
+                        width: 1,
+                      ),
+                    ),
+                    child: Icon(fallbackIcon, color: accent, size: 72),
+                  ),
                 ),
               ),
-              child: imageAsset != null
-                  ? Padding(
-                      padding: const EdgeInsets.all(22.0),
-                      child: Image.asset(
-                        imageAsset,
-                        fit: BoxFit.contain,
-                        color: isGranted
-                            ? primaryColor
-                            : AppColors.warningAmber,
-                      ),
-                    )
-                  : Icon(
-                      icon,
-                      size: 40,
-                      color: isGranted
-                          ? primaryColor
-                          : AppColors.warningAmber,
-                    ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 28),
+          Text(
+            eyebrow,
+            style: TextStyle(
+              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
           Text(
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
               color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              height: 1.2,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
-            subtitle,
+            description,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.white70,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.68),
+              fontSize: 14.5,
               height: 1.5,
             ),
           ),
-          const SizedBox(height: 22),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.charcoal,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isGranted
-                    ? primaryColor.withValues(alpha: 0.4)
-                    : AppColors.defaultCardBorder,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isGranted
-                      ? Icons.check_circle_rounded
-                      : Icons.info_outline_rounded,
-                  size: 18,
-                  color: isGranted
-                      ? primaryColor
-                      : AppColors.warningAmber,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    statusText,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: isGranted
-                          ? primaryColor
-                          : AppColors.warningAmber,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnifiedPermissionsSlide({
+    required HudTheme theme,
+    required Color accent,
+    required bool locGranted,
+    required bool notifGranted,
+    required bool batteryIgnored,
+  }) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PERMISSIONS SETUP',
+            style: TextStyle(
+              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.4,
             ),
           ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isGranted
-                  ? const Color(0xFF1E1E1E)
-                  : primaryColor,
-              foregroundColor: isGranted
-                  ? Colors.white70
-                  : (isPrimaryDark ? Colors.white : Colors.black),
-              side: isGranted
-                  ? const BorderSide(color: AppColors.defaultCardBorder)
-                  : BorderSide.none,
-              padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+          const SizedBox(height: 6),
+          const Text(
+            'Ready for the road',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 23,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Grant access below so OdoHUD can track your trips accurately in the background.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 13.5,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SettingsGroupCard(
+            theme: theme,
+            children: [
+              _buildPermItem(
+                theme: theme,
+                icon: Icons.gps_fixed_rounded,
+                title: 'GPS Location',
+                subtitle: 'Live speed, distance & route breadcrumbs',
+                isGranted: locGranted,
+                grantedLabel: 'Granted',
+                actionLabel: 'Allow',
+                onTap: () async {
+                  await ref
+                      .read(permissionStatusProvider.notifier)
+                      .requestLocation();
+                },
               ),
-            ),
-            icon: Icon(
-              isGranted ? Icons.check : Icons.touch_app_rounded,
-              size: 20,
-              color: isGranted
-                  ? primaryColor
-                  : (isPrimaryDark ? Colors.white : Colors.black),
-            ),
-            label: Text(
-              isGranted ? 'Permission Granted' : actionLabel,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: isGranted
-                    ? Colors.white
-                    : (isPrimaryDark ? Colors.white : Colors.black),
+              _buildPermItem(
+                theme: theme,
+                icon: Icons.notifications_none_rounded,
+                title: 'Notifications',
+                subtitle: 'Shows live trip stats & keeps GPS active',
+                isGranted: notifGranted,
+                grantedLabel: 'Allowed',
+                actionLabel: 'Enable',
+                onTap: () async {
+                  await ref
+                      .read(permissionStatusProvider.notifier)
+                      .requestNotification();
+                },
               ),
-            ),
-            onPressed: onAction,
+              _buildPermItem(
+                theme: theme,
+                icon: Icons.battery_saver_rounded,
+                title: 'Battery Whitelist',
+                subtitle: 'Stops OS sleep from pausing background trips',
+                isGranted: batteryIgnored,
+                grantedLabel: 'Allowed',
+                actionLabel: 'Allow',
+                onTap: () async {
+                  await ref
+                      .read(permissionStatusProvider.notifier)
+                      .requestBatteryOptimization();
+                },
+              ),
+              _buildPermItem(
+                theme: theme,
+                icon: Icons.picture_in_picture_alt_rounded,
+                title: 'Floating HUD Overlay',
+                subtitle: 'Optional speed pill over navigation apps',
+                isGranted: _overlayGranted,
+                grantedLabel: 'Allowed',
+                actionLabel: 'Enable',
+                onTap: () async {
+                  await NativeHudService.instance.requestOverlayPermission();
+                  await _refreshOverlayPermission();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SettingsGroupCard(
+            theme: theme,
+            children: [
+              SettingsRow(
+                theme: theme,
+                icon: Icons.phonelink_setup_rounded,
+                title: 'OEM Autostart Guide',
+                subtitle: 'Quick tips for Samsung, Xiaomi & OnePlus',
+                onTap: () => OemGuideModal.show(context),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPermItem({
+    required HudTheme theme,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isGranted,
+    required String grantedLabel,
+    required String actionLabel,
+    required VoidCallback onTap,
+  }) {
+    final statusColor =
+        isGranted ? theme.speedNormal : AppColors.warningAmber;
+
+    return SettingsRow(
+      theme: theme,
+      icon: icon,
+      iconColor: statusColor,
+      title: title,
+      subtitle: subtitle,
+      showChevron: false,
+      onTap: onTap,
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: statusColor.withValues(alpha: isGranted ? 0.14 : 0.2),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          isGranted ? grantedLabel : actionLabel,
+          style: TextStyle(
+            color: statusColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

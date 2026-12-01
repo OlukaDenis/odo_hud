@@ -114,6 +114,7 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       notifier.setSpeedSkin('digital');
+                      Navigator.of(context).pop();
                     },
                   ),
                 ),
@@ -128,6 +129,7 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       notifier.setSpeedSkin('classic');
+                      Navigator.of(context).pop();
                     },
                   ),
                 ),
@@ -146,6 +148,7 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       notifier.setSpeedSkin('cockpit');
+                      Navigator.of(context).pop();
                     },
                   ),
                 ),
@@ -160,6 +163,7 @@ class SpeedSkinSelectionSheet extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       notifier.setSpeedSkin('map');
+                      Navigator.of(context).pop();
                     },
                   ),
                 ),
