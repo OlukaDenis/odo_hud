@@ -1,18 +1,21 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_constants.dart';
+import '../core/theme/hud_theme.dart';
 import '../core/utils/route_point_filter.dart';
 import '../core/utils/unit_converter.dart';
 import '../data/database/isar_service.dart';
 import '../data/models/telemetry_record.dart';
-import '../data/models/theme_config_record.dart';
 import '../data/models/trip_record.dart';
+import '../models/ride_mode.dart';
 import '../models/route_point.dart';
 import '../models/speed_calibration_config.dart';
 import '../models/telemetry_state.dart';
-import '../services/foreground_service.dart';
+import '../services/geocoding_service.dart';
 import '../services/location_service.dart';
+import '../services/native_hud_service.dart';
 import '../services/sensor_service.dart';
+import 'ride_mode_provider.dart';
 import 'speed_calibration_provider.dart';
 import 'theme_provider.dart';
 
@@ -32,16 +35,16 @@ final telemetryProvider =
     notifier.updateCalibration(next);
   });
 
-  final initialTheme = ref.read(themeConfigProvider);
-  notifier.updateSpeedThresholds(
-    warningKmh: initialTheme.warningThresholdKmh,
-    criticalKmh: initialTheme.criticalThresholdKmh,
-  );
-  ref.listen<ThemeConfigRecord>(themeConfigProvider, (prev, next) {
-    notifier.updateSpeedThresholds(
-      warningKmh: next.warningThresholdKmh,
-      criticalKmh: next.criticalThresholdKmh,
-    );
+  final initialRideMode = ref.read(rideModeProvider);
+  notifier.updateRideMode(initialRideMode);
+  ref.listen<RideModeState>(rideModeProvider, (prev, next) {
+    notifier.updateRideMode(next);
+  });
+
+  final initialTheme = ref.read(hudThemeProvider);
+  notifier.updateDisplayTheme(initialTheme);
+  ref.listen<HudTheme>(hudThemeProvider, (prev, next) {
+    notifier.updateDisplayTheme(next);
   });
 
   return notifier;
@@ -79,11 +82,125 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
 
   double _warningThresholdKmh = 100.0;
   double _criticalThresholdKmh = 130.0;
+  RideMode _activeRideMode = RideMode.car;
+  bool _isMetric = true;
+  int _speedNormalArgb = 0xFFFFFFFF;
+  int _speedWarningArgb = 0xFFFFB020;
+  int _speedCriticalArgb = 0xFFFF3B30;
+  DateTime _lastNativeHudPush = DateTime.fromMillisecondsSinceEpoch(0);
 
   SpeedCalibrationConfig _calibration = SpeedCalibrationConfig.gpsTrue;
 
   TelemetryNotifier(this._isar) : super(const TelemetryState()) {
     _initialize();
+  }
+
+  void updateDisplayTheme(HudTheme theme) {
+    final unitChanged = _isMetric != theme.isMetric;
+    _isMetric = theme.isMetric;
+    _speedNormalArgb = theme.speedNormal.toARGB32();
+    _speedWarningArgb = theme.speedWarning.toARGB32();
+    _speedCriticalArgb = theme.speedCritical.toARGB32();
+
+    if (state.isRecordingTrip) {
+      _pushNativeHudTelemetry(force: true);
+    } else if (unitChanged) {
+      unawaited(_pushIdleHomeWidgetSnapshot());
+    }
+  }
+
+  void updateRideMode(RideModeState rideModeState) {
+    _activeRideMode = rideModeState.activeMode;
+    _warningThresholdKmh = rideModeState.activeProfile.warningThresholdKmh;
+    _criticalThresholdKmh = rideModeState.activeProfile.criticalThresholdKmh;
+    if (state.isRecordingTrip) {
+      _pushNativeHudTelemetry(force: true);
+    }
+  }
+
+  int _resolveSpeedColorArgb(double speedKmh) {
+    if (speedKmh >= _criticalThresholdKmh) return _speedCriticalArgb;
+    if (speedKmh >= _warningThresholdKmh) return _speedWarningArgb;
+    return _speedNormalArgb;
+  }
+
+  void _pushNativeHudTelemetry({bool force = false}) {
+    if (!state.isRecordingTrip) return;
+    final now = DateTime.now();
+    if (!force && now.difference(_lastNativeHudPush).inMilliseconds < 900) {
+      return;
+    }
+    _lastNativeHudPush = now;
+
+    final speedVal =
+        _isMetric ? state.displaySpeedKmh : state.displaySpeedMph;
+    final speedInt = speedVal.round().toString();
+    final unit = _isMetric ? 'KM/H' : 'MPH';
+    final distVal = _isMetric ? state.tripDistanceKm : state.tripDistanceMiles;
+    final distUnit = _isMetric ? 'km' : 'mi';
+    final distText = '${distVal.toStringAsFixed(1)} $distUnit';
+    final timeText = UnitConverter.formatCompactTime(state.movingTimeSeconds);
+    final speedColor = _resolveSpeedColorArgb(state.displaySpeedKmh);
+    final modeName = _activeRideMode.name;
+
+    unawaited(
+      NativeHudService.instance.showTripNotification(
+        speedText: '$speedInt ${_isMetric ? 'km/h' : 'mph'}',
+        distanceText: distText,
+        timeText: timeText,
+        rideMode: modeName,
+        isPaused: state.isTripPaused,
+      ),
+    );
+    unawaited(
+      NativeHudService.instance.updateHomeWidget(
+        isRecording: true,
+        isPaused: state.isTripPaused,
+        rideMode: modeName,
+        primaryValue: speedInt,
+        primaryUnit: unit,
+        metricLeft: distText,
+        metricRight: timeText,
+        speedColor: speedColor,
+      ),
+    );
+    unawaited(
+      NativeHudService.instance.updateOverlay(
+        speed: speedInt,
+        unit: unit,
+        time: timeText,
+        mode: modeName,
+        speedColor: speedColor,
+      ),
+    );
+  }
+
+  Future<void> _pushIdleHomeWidgetSnapshot({TripRecord? lastTrip}) async {
+    try {
+      final latest = lastTrip ??
+          (await _isar.getAllTrips()).cast<TripRecord?>().firstOrNull;
+      final odoKm = UnitConverter.metersToKm(_lifetimeOdometerMeters);
+      final odoVal = _isMetric ? odoKm : UnitConverter.kmToMiles(odoKm);
+      final distUnit = _isMetric ? 'km' : 'mi';
+
+      final lastDistText = latest != null
+          ? '${(_isMetric ? latest.distanceKm : UnitConverter.kmToMiles(latest.distanceKm)).toStringAsFixed(1)} $distUnit last'
+          : '0.0 $distUnit';
+      final lastTimeText = latest != null
+          ? UnitConverter.formatCompactTime(latest.movingDurationSeconds)
+          : 'Ready';
+
+      await NativeHudService.instance.updateHomeWidget(
+        isRecording: false,
+        isPaused: false,
+        rideMode: _activeRideMode.name,
+        primaryValue: odoVal.toStringAsFixed(1),
+        primaryUnit: _isMetric ? 'KM ODO' : 'MI ODO',
+        metricLeft: lastDistText,
+        metricRight: lastTimeText,
+        speedColor: _speedNormalArgb,
+      );
+    } catch (_) {}
   }
 
   void updateSpeedThresholds({
@@ -128,11 +245,10 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     // 2. Keep lightweight sensors active (battery & compass for Compass sheet);
     // GPS location stream & foreground service stay paused until Start is tapped.
     _subscribeSensors();
+    unawaited(_pushIdleHomeWidgetSnapshot());
   }
 
   Future<void> _startTrackingServices() async {
-    await ForegroundServiceManager.instance.startService();
-
     _locationSubscription?.cancel();
     _subscribeLocation();
 
@@ -158,6 +274,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       } else {
         _recordedTripPauseSeconds++;
       }
+      _pushNativeHudTelemetry();
     });
 
     _persistenceTimer?.cancel();
@@ -196,7 +313,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _watchdogTimer = null;
     _lastGpsTimestamp = null;
     _isMoving = false;
-    await ForegroundServiceManager.instance.stopService();
+    await NativeHudService.instance.cancelTripNotification();
+    await NativeHudService.instance.hideOverlay();
   }
 
   void _subscribeLocation() {
@@ -279,6 +397,16 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
                 segmentIndex: _currentSegmentIndex,
               ),
             );
+            // Backfill start event coordinates if GPS wasn't locked at the moment Start was tapped
+            if (_tripEvents.isNotEmpty &&
+                _tripEvents.first.type == 'start' &&
+                !_tripEvents.first.hasCoordinates) {
+              _tripEvents[0] = _tripEvents[0].copyWith(
+                latitude: update.latitude,
+                longitude: update.longitude,
+              );
+              _resolveEventAddressAsync(0, update.latitude, update.longitude);
+            }
             _routeRevision++;
             routeUpdated = true;
           }
@@ -308,6 +436,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
               : null,
           routeRevision: routeUpdated ? _routeRevision : null,
         );
+        _pushNativeHudTelemetry();
       },
       onError: (e) {
         state = state.copyWith(isGpsLocked: false);
@@ -346,12 +475,9 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
   }
 
   void _updateForegroundNotification() {
-    ForegroundServiceManager.instance.updateNotification(
-      speedKmh: state.displaySpeedKmh,
-      tripKm: state.tripDistanceKm,
-      timeFormatted: UnitConverter.formatMovingTime(state.movingTimeSeconds),
-      isMetric: true,
-    );
+    if (state.isRecordingTrip) {
+      _pushNativeHudTelemetry(force: true);
+    }
   }
 
   void toggleHudMirror() {
@@ -386,14 +512,21 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       );
     }
     _routeRevision++;
+    final startLat = state.latitude != 0.0 ? state.latitude : null;
+    final startLng = state.longitude != 0.0 ? state.longitude : null;
     _tripEvents.add(
       TripEvent(
         type: 'start',
         timestamp: _recordingStartTime!,
         distanceKm: 0.0,
         speedKmh: state.currentSpeedKmh,
+        latitude: startLat,
+        longitude: startLng,
       ),
     );
+    if (startLat != null && startLng != null) {
+      _resolveEventAddressAsync(0, startLat, startLng);
+    }
 
     LocationService.instance.resetLastPosition();
     await _isar.resetTrip();
@@ -415,6 +548,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     );
 
     await _startTrackingServices();
+    _pushNativeHudTelemetry(force: true);
   }
 
   void togglePauseTripRecording() {
@@ -428,16 +562,43 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       _currentSegmentIndex++;
     }
 
+    final eventLat = state.latitude != 0.0
+        ? state.latitude
+        : (_activeRoutePoints.isNotEmpty ? _activeRoutePoints.last.latitude : null);
+    final eventLng = state.longitude != 0.0
+        ? state.longitude
+        : (_activeRoutePoints.isNotEmpty ? _activeRoutePoints.last.longitude : null);
+    final eventIndex = _tripEvents.length;
     _tripEvents.add(
       TripEvent(
         type: willBePaused ? 'pause' : 'resume',
         timestamp: now,
         distanceKm: currentDistKm,
         speedKmh: state.currentSpeedKmh,
+        latitude: eventLat,
+        longitude: eventLng,
       ),
     );
+    if (eventLat != null && eventLng != null) {
+      _resolveEventAddressAsync(eventIndex, eventLat, eventLng);
+    }
 
     state = state.copyWith(isTripPaused: willBePaused);
+    _pushNativeHudTelemetry(force: true);
+  }
+
+  void _resolveEventAddressAsync(int eventIndex, double lat, double lng) {
+    final sessionStart = _recordingStartTime;
+    unawaited(
+      GeocodingService.instance.reverseGeocode(lat, lng).then((address) {
+        if (address == null || address.isEmpty) return;
+        if (_recordingStartTime != sessionStart) return;
+        if (eventIndex >= 0 && eventIndex < _tripEvents.length) {
+          _tripEvents[eventIndex] =
+              _tripEvents[eventIndex].copyWith(address: address);
+        }
+      }),
+    );
   }
 
   Future<TripRecord?> stopTripRecording() async {
@@ -456,12 +617,30 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
         ? distanceKm / (movingSec / 3600.0)
         : (durationSec > 0 ? distanceKm / (durationSec / 3600.0) : 0.0);
 
+    final stopLat = state.latitude != 0.0
+        ? state.latitude
+        : (_activeRoutePoints.isNotEmpty ? _activeRoutePoints.last.latitude : null);
+    final stopLng = state.longitude != 0.0
+        ? state.longitude
+        : (_activeRoutePoints.isNotEmpty ? _activeRoutePoints.last.longitude : null);
+    String? stopAddress;
+    if (stopLat != null && stopLng != null) {
+      stopAddress = await GeocodingService.instance.reverseGeocode(
+        stopLat,
+        stopLng,
+        timeout: const Duration(seconds: 2),
+      );
+    }
+
     _tripEvents.add(
       TripEvent(
         type: 'stop',
         timestamp: end,
         distanceKm: distanceKm,
         speedKmh: state.currentSpeedKmh,
+        latitude: stopLat,
+        longitude: stopLng,
+        address: stopAddress,
       ),
     );
 
@@ -475,6 +654,7 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       ..topSpeedKmh = topSpeed
       ..avgSpeedKmh = avgSpeed
       ..title = _generateHumanTripTitle(start)
+      ..rideMode = _activeRideMode.name
       ..isCompleted = true;
     trip.events = List.from(_tripEvents);
     trip.routePoints = List.from(_activeRoutePoints);
@@ -519,6 +699,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       routeRevision: _routeRevision,
     );
 
+    unawaited(_pushIdleHomeWidgetSnapshot(lastTrip: trip));
+
     return trip;
   }
 
@@ -561,6 +743,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
       activeRoutePoints: const [],
       routeRevision: _routeRevision,
     );
+
+    unawaited(_pushIdleHomeWidgetSnapshot());
   }
 
   String _generateHumanTripTitle(DateTime dt) {
@@ -577,13 +761,13 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     final day = weekdays[dt.weekday - 1];
 
     if (hour >= 5 && hour < 12) {
-      return '$day Morning Ride';
+      return '$day Morning Trip';
     } else if (hour >= 12 && hour < 17) {
-      return '$day Afternoon Ride';
+      return '$day Afternoon Trip';
     } else if (hour >= 17 && hour < 21) {
-      return '$day Evening Cruise';
+      return '$day Evening Trip';
     } else {
-      return '$day Night Ride';
+      return '$day Night Trip';
     }
   }
 
@@ -618,7 +802,8 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     _movingSecondTimer?.cancel();
     _watchdogTimer?.cancel();
     _flushToDatabase();
-    ForegroundServiceManager.instance.stopService();
+    NativeHudService.instance.cancelTripNotification();
+    NativeHudService.instance.hideOverlay();
     super.dispose();
   }
 }

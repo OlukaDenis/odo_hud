@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_text_primary">#FFF4F6FA</color>
+    <color name="notif_text_secondary">#FFA8B3C7</color>
+    <color name="notif_icon_muted">#FF9AA5B8</color>
+</resources>

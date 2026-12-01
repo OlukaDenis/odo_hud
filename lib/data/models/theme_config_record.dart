@@ -13,8 +13,8 @@ class ThemeConfigRecord {
   double warningThresholdKmh = 100.0;
   double criticalThresholdKmh = 130.0;
 
-  int cardBackgroundColor = 0xFF1E2026;
-  int cardBorderColor = 0xFF353945;
+  int cardBackgroundColor = 0xFF23252b;
+  int cardBorderColor = 0xFF23252b; // default - 0xFF353945;
   int cardLabelColor = 0xFF9E9EB2;
   int cardValueColor = 0xFFFFFFFF;
 

@@ -63,5 +63,12 @@ class UnitConverter {
     final seconds = totalSeconds % 60;
     return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
+
+  /// Formats seconds into compact MM:SS (e.g. 00:00, 14:32) for notifications & overlays.
+  static String formatCompactTime(int totalSeconds) {
+    final totalMinutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    return '${totalMinutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
 }
 

@@ -18,39 +18,41 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify Speed & Distance Units Card is present on top
-      expect(find.text('SPEED & DISTANCE UNITS'), findsOneWidget);
+      // Verify Units & Scale Card is present on top
+      expect(find.text('UNITS & SCALE'), findsOneWidget);
       expect(find.text('Speed Unit'), findsOneWidget);
       expect(find.text('Distance Unit'), findsOneWidget);
       expect(find.text('KM/H'), findsOneWidget);
-      expect(find.text('KM'), findsOneWidget);
+      expect(find.text('km'), findsOneWidget);
 
       // Verify Speed Calibration Card
-      expect(find.text('Speed Calibration'), findsOneWidget);
+      expect(find.text('CALIBRATION'), findsOneWidget);
+      expect(find.text('Speed Offset'), findsOneWidget);
 
-      // Verify Appearance & Theme Card
+      // Verify Display Card
       await tester.scrollUntilVisible(
-        find.text('Theme Appearance'),
-        150,
-        scrollable: find.byType(Scrollable),
+        find.text('Floating HUD'),
+        120,
+        scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('APPEARANCE & THEME'), findsOneWidget);
-      expect(find.text('Theme Appearance'), findsOneWidget);
-      expect(find.text('Dark Mode'), findsOneWidget);
-      expect(find.text('Speedometer Font'), findsOneWidget);
-      expect(find.text('Display Colors'), findsOneWidget);
+      expect(find.text('DISPLAY'), findsOneWidget);
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('Speed Font'), findsOneWidget);
+      expect(find.text('Colors'), findsOneWidget);
+      expect(find.text('Floating HUD'), findsOneWidget);
 
-      // Scroll down to permissions and speed alerts
+      // Scroll down to alerts, permissions, and data
       await tester.scrollUntilVisible(
-        find.text('PERMISSIONS & SYSTEM TUNING'),
-        300,
-        scrollable: find.byType(Scrollable),
+        find.text('Permissions & Overlay'),
+        120,
+        scrollable: find.byType(Scrollable).first,
       );
 
-      expect(find.text('SPEED ALERTS & SAFETY'), findsOneWidget);
-      expect(find.text('Speed Alerts'), findsOneWidget);
-      expect(find.text('PERMISSIONS & SYSTEM TUNING'), findsOneWidget);
-      expect(find.text('Hardware & Background Access'), findsOneWidget);
+      expect(find.text('ALERTS'), findsOneWidget);
+      expect(find.text('Speed Limits'), findsOneWidget);
+      expect(find.text('SYSTEM'), findsOneWidget);
+      expect(find.text('Permissions & Overlay'), findsOneWidget);
     });
 
     testWidgets('PermissionsScreen renders detailed system and OEM tuning',
@@ -66,14 +68,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Screen Header
-      expect(find.text('PERMISSIONS & SYSTEM TUNING'), findsOneWidget);
+      expect(find.text('Permissions'), findsOneWidget);
 
       // Verify Detailed Permission Items
       expect(find.text('GPS Location'), findsOneWidget);
-      expect(find.text('HUD Notification'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
       expect(find.text('Battery Whitelist'), findsOneWidget);
+      expect(find.text('Floating HUD Overlay'), findsOneWidget);
       expect(find.text('OEM Autostart Guide'), findsOneWidget);
-      expect(find.text('Open OEM Step-by-Step Guide'), findsOneWidget);
     });
   });
 }

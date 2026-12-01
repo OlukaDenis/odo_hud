@@ -63,8 +63,8 @@ class ForegroundServiceManager {
 
     final result = await FlutterForegroundTask.startService(
       serviceId: 256,
-      notificationTitle: 'OdoHUD Ride',
-      notificationText: 'Tracking your ride...',
+      notificationTitle: 'OdoHUD Trip',
+      notificationText: 'Tracking your trip...',
       callback: startCallback,
     );
 

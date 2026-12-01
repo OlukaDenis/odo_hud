@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/hud_theme.dart';
+import '../../../models/ride_mode.dart';
+import '../../../providers/ride_mode_provider.dart';
 import '../../../providers/theme_provider.dart';
 
-class MaxSpeedSelectionSheet extends ConsumerWidget {
+class MaxSpeedSelectionSheet extends ConsumerStatefulWidget {
   const MaxSpeedSelectionSheet({super.key});
 
   static Future<void> show(BuildContext context) {
@@ -19,13 +21,30 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MaxSpeedSelectionSheet> createState() =>
+      _MaxSpeedSelectionSheetState();
+}
+
+class _MaxSpeedSelectionSheetState
+    extends ConsumerState<MaxSpeedSelectionSheet> {
+  late RideMode _selectedMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMode = ref.read(rideModeProvider).activeMode;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final liveTheme = ref.watch(hudThemeProvider);
-    final notifier = ref.read(themeConfigProvider.notifier);
+    final rideModeState = ref.watch(rideModeProvider);
+    final rideModeNotifier = ref.read(rideModeProvider.notifier);
 
     final isMetric = liveTheme.isMetric;
     final unitLabel = isMetric ? 'KM/H' : 'MPH';
-    final currentMax = liveTheme.activeMaxGaugeSpeed;
+    final profile = rideModeState.profileFor(_selectedMode);
+    final currentMax = isMetric ? profile.maxSpeedKmh : profile.maxSpeedMph;
 
     final presets = isMetric
         ? [100.0, 120.0, 140.0, 160.0, 180.0, 200.0, 220.0, 240.0, 260.0]
@@ -37,13 +56,8 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
         color: liveTheme.isDarkMode
             ? const Color(0xFF16181E)
             : const Color(0xFFFFFFFF),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(
-          color: liveTheme.isDarkMode
-              ? const Color(0xFF353945)
-              : const Color(0xFFE5E5EA),
-          width: 1.2,
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border.fromBorderSide(liveTheme.cardBorderSide),
       ),
       child: SafeArea(
         top: false,
@@ -105,20 +119,19 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+
+            // 2b. Car / Motorbike Mode Tabs
+            _buildModeTabs(liveTheme),
+            const SizedBox(height: 14),
 
             // 3. Current Configured Value Display + Steppers
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: liveTheme.isDarkMode
-                    ? const Color(0xFF1E2129)
-                    : const Color(0xFFF6F7F9),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: liveTheme.cardBorderColor,
-                  width: 1.0,
-                ),
+                color: liveTheme.cardBackgroundColor,
+                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                border: Border.fromBorderSide(liveTheme.cardBorderSide),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -159,8 +172,6 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-
-                  // Stepper buttons (-10 / +10)
                   Row(
                     children: [
                       _buildStepperButton(
@@ -168,7 +179,8 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
                         onTap: currentMax > 40
                             ? () {
                                 HapticFeedback.selectionClick();
-                                notifier.setMaxGaugeSpeed(
+                                rideModeNotifier.setMaxGaugeSpeed(
+                                  mode: _selectedMode,
                                   maxSpeed: currentMax - 10,
                                   isMetric: isMetric,
                                 );
@@ -182,7 +194,8 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
                         onTap: currentMax < 350
                             ? () {
                                 HapticFeedback.selectionClick();
-                                notifier.setMaxGaugeSpeed(
+                                rideModeNotifier.setMaxGaugeSpeed(
+                                  mode: _selectedMode,
                                   maxSpeed: currentMax + 10,
                                   isMetric: isMetric,
                                 );
@@ -218,30 +231,29 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
                   label: Text('${preset.toInt()} $unitLabel'),
                   selected: isSelected,
                   selectedColor: liveTheme.speedNormal,
-                  backgroundColor: liveTheme.isDarkMode
-                      ? const Color(0xFF222630)
-                      : const Color(0xFFF0F2F6),
+                  backgroundColor: liveTheme.cardBackgroundColor,
                   labelStyle: TextStyle(
                     color: isSelected
-                        ? (liveTheme.isDarkMode ? Colors.black : Colors.white)
+                        ? (ThemeData.estimateBrightnessForColor(
+                                    liveTheme.speedNormal) ==
+                                Brightness.dark
+                            ? Colors.white
+                            : Colors.black)
                         : liveTheme.textColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(
-                      color: isSelected
-                          ? liveTheme.speedNormal
-                          : (liveTheme.isDarkMode
-                                ? const Color(0xFF353945)
-                                : const Color(0xFFE0E0E0)),
-                    ),
+                    borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                    side: isSelected
+                        ? BorderSide(color: liveTheme.speedNormal)
+                        : liveTheme.cardBorderSide,
                   ),
                   onSelected: (selected) {
                     if (selected) {
                       HapticFeedback.selectionClick();
-                      notifier.setMaxGaugeSpeed(
+                      rideModeNotifier.setMaxGaugeSpeed(
+                        mode: _selectedMode,
                         maxSpeed: preset,
                         isMetric: isMetric,
                       );
@@ -256,6 +268,62 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
     );
   }
 
+  Widget _buildModeTabs(HudTheme theme) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: theme.cardBackgroundColor,
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
+      ),
+      child: Row(
+        children: RideMode.values.map((mode) {
+          final selected = _selectedMode == mode;
+          final activeFg =
+              ThemeData.estimateBrightnessForColor(theme.speedNormal) ==
+                      Brightness.dark
+                  ? Colors.white
+                  : Colors.black;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedMode = mode);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected ? theme.speedNormal : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      mode.icon,
+                      size: 16,
+                      color: selected ? activeFg : theme.subtitleColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      mode.label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? activeFg : theme.subtitleColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   Widget _buildStepperButton({
     required IconData icon,
     required VoidCallback? onTap,
@@ -266,26 +334,26 @@ class MaxSpeedSelectionSheet extends ConsumerWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         child: Ink(
           width: 38,
           height: 38,
           decoration: BoxDecoration(
             color: enabled
                 ? (theme.isDarkMode
-                      ? const Color(0xFF282C37)
-                      : const Color(0xFFEAEBED))
+                    ? const Color(0xFF282C37)
+                    : const Color(0xFFEAEBED))
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: theme.cardBorderColor.withValues(alpha: 0.5),
-            ),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: Border.fromBorderSide(theme.cardBorderSide),
           ),
           child: Center(
             child: Icon(
               icon,
               size: 20,
-              color: enabled ? theme.textColor : theme.subtitleColor.withValues(alpha: 0.3),
+              color: enabled
+                  ? theme.textColor
+                  : theme.subtitleColor.withValues(alpha: 0.3),
             ),
           ),
         ),

@@ -171,8 +171,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   _buildStepCard(
                     icon: Icons.notifications_active_rounded,
                     imageAsset: 'assets/notification_icon.png',
-                    title: 'Ride Notification',
-                    subtitle: 'A quiet, persistent notification shows your live speed and trip time in the background so Android doesn\'t stop recording mid-ride.',
+                    title: 'Trip Notification',
+                    subtitle: 'A quiet, persistent notification shows your live speed and trip time in the background so Android doesn\'t stop recording mid-trip.',
                     statusText: permissionAsync.maybeWhen(
                       data: (d) => d.notification
                           ? 'Notifications enabled'
@@ -218,7 +218,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   _buildStepCard(
                     icon: Icons.smartphone_rounded,
                     title: 'Phone Setup Tips',
-                    subtitle: 'Devices from Samsung, Xiaomi, and OnePlus like to close background apps. Check these quick settings so your rides never get cut short.',
+                    subtitle: 'Devices from Samsung, Xiaomi, and OnePlus like to close background apps. Check these quick settings so your trips never get cut short.',
                     statusText: 'Tips available for your phone',
                     isGranted: true,
                     actionLabel: 'View Phone Tips',

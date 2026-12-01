@@ -21,7 +21,7 @@ Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
       markerId: const MarkerId('trip_start'),
       position: LatLng(first.latitude, first.longitude),
       icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-      infoWindow: const InfoWindow(title: 'Ride Start'),
+      infoWindow: const InfoWindow(title: 'Trip Start'),
     ),
   );
 
@@ -54,7 +54,7 @@ Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
         markerId: const MarkerId('trip_finish'),
         position: LatLng(last.latitude, last.longitude),
         icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-        infoWindow: const InfoWindow(title: 'Ride Finish'),
+        infoWindow: const InfoWindow(title: 'Trip Finish'),
       ),
     );
   }
@@ -333,7 +333,7 @@ class _TripRouteMapCardState extends ConsumerState<TripRouteMapCard> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'This ride was saved without GPS breadcrumbs. New rides automatically record your path.',
+                  'This trip was saved without GPS breadcrumbs. New trips automatically record your path.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: theme.subtitleColor,

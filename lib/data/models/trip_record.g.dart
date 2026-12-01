@@ -57,23 +57,28 @@ const TripRecordSchema = CollectionSchema(
       name: r'pauseDurationSeconds',
       type: IsarType.long,
     ),
-    r'routePointsJson': PropertySchema(
+    r'rideMode': PropertySchema(
       id: 8,
+      name: r'rideMode',
+      type: IsarType.string,
+    ),
+    r'routePointsJson': PropertySchema(
+      id: 9,
       name: r'routePointsJson',
       type: IsarType.string,
     ),
     r'startTime': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'startTime',
       type: IsarType.dateTime,
     ),
     r'title': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'title',
       type: IsarType.string,
     ),
     r'topSpeedKmh': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'topSpeedKmh',
       type: IsarType.double,
     )
@@ -105,6 +110,12 @@ int _tripRecordEstimateSize(
     }
   }
   {
+    final value = object.rideMode;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.routePointsJson;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -128,10 +139,11 @@ void _tripRecordSerialize(
   writer.writeBool(offsets[5], object.isCompleted);
   writer.writeLong(offsets[6], object.movingDurationSeconds);
   writer.writeLong(offsets[7], object.pauseDurationSeconds);
-  writer.writeString(offsets[8], object.routePointsJson);
-  writer.writeDateTime(offsets[9], object.startTime);
-  writer.writeString(offsets[10], object.title);
-  writer.writeDouble(offsets[11], object.topSpeedKmh);
+  writer.writeString(offsets[8], object.rideMode);
+  writer.writeString(offsets[9], object.routePointsJson);
+  writer.writeDateTime(offsets[10], object.startTime);
+  writer.writeString(offsets[11], object.title);
+  writer.writeDouble(offsets[12], object.topSpeedKmh);
 }
 
 TripRecord _tripRecordDeserialize(
@@ -150,10 +162,11 @@ TripRecord _tripRecordDeserialize(
   object.isCompleted = reader.readBool(offsets[5]);
   object.movingDurationSeconds = reader.readLong(offsets[6]);
   object.pauseDurationSeconds = reader.readLong(offsets[7]);
-  object.routePointsJson = reader.readStringOrNull(offsets[8]);
-  object.startTime = reader.readDateTime(offsets[9]);
-  object.title = reader.readString(offsets[10]);
-  object.topSpeedKmh = reader.readDouble(offsets[11]);
+  object.rideMode = reader.readStringOrNull(offsets[8]);
+  object.routePointsJson = reader.readStringOrNull(offsets[9]);
+  object.startTime = reader.readDateTime(offsets[10]);
+  object.title = reader.readString(offsets[11]);
+  object.topSpeedKmh = reader.readDouble(offsets[12]);
   return object;
 }
 
@@ -183,10 +196,12 @@ P _tripRecordDeserializeProp<P>(
     case 8:
       return (reader.readStringOrNull(offset)) as P;
     case 9:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 10:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 11:
+      return (reader.readString(offset)) as P;
+    case 12:
       return (reader.readDouble(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -869,6 +884,157 @@ extension TripRecordQueryFilter
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'rideMode',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      rideModeIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'rideMode',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      rideModeGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rideMode',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      rideModeStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'rideMode',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> rideModeMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'rideMode',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      rideModeIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rideMode',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      rideModeIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'rideMode',
+        value: '',
+      ));
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
       routePointsJsonIsNull() {
     return QueryBuilder.apply(this, (query) {
@@ -1384,6 +1550,18 @@ extension TripRecordQuerySortBy
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortByRideMode() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rideMode', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortByRideModeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rideMode', Sort.desc);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortByRoutePointsJson() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'routePointsJson', Sort.asc);
@@ -1549,6 +1727,18 @@ extension TripRecordQuerySortThenBy
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenByRideMode() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rideMode', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenByRideModeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rideMode', Sort.desc);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenByRoutePointsJson() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'routePointsJson', Sort.asc);
@@ -1652,6 +1842,13 @@ extension TripRecordQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QDistinct> distinctByRideMode(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rideMode', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QDistinct> distinctByRoutePointsJson(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -1735,6 +1932,12 @@ extension TripRecordQueryProperty
       pauseDurationSecondsProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'pauseDurationSeconds');
+    });
+  }
+
+  QueryBuilder<TripRecord, String?, QQueryOperations> rideModeProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rideMode');
     });
   }
 

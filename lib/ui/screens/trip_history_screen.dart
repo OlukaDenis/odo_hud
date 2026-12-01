@@ -1,15 +1,29 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import '../../core/constants/app_colors.dart';
+
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../data/database/isar_service.dart';
 import '../../data/models/trip_record.dart';
+import '../../models/ride_mode.dart';
+import '../../models/trip_date_filter.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/app_job_queue.dart';
+import '../widgets/date_filter_sheet.dart';
+import '../widgets/minimal_trip_card.dart';
+import '../widgets/trip_summary_charts.dart';
+import 'all_trips_screen.dart';
+import 'trip_detail_screen.dart';
 
+/// Ride Summary Dashboard (`/history`):
+/// Displays All / Car / Motorbike & Date Range filtering, lifetime KPIs,
+/// Distance & Speed telemetry charts, Recent 5 rides with "View All",
+/// and filtered CSV Export / Import backup actions.
 class TripHistoryScreen extends ConsumerStatefulWidget {
   final Stream<List<TripRecord>>? tripsStream;
 
@@ -21,114 +35,97 @@ class TripHistoryScreen extends ConsumerStatefulWidget {
 
 class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
   final IsarService _isarService = IsarService.instance;
+  RideMode? _filterMode; // null = All
+  TripDateFilter _dateFilter = TripDateFilter.allTime;
 
   Stream<List<TripRecord>> get _effectiveStream =>
       widget.tripsStream ?? _isarService.watchAllTrips();
 
-  void _confirmDeleteTrip(BuildContext context, TripRecord trip) {
+  void _openTripDetail(BuildContext context, TripRecord trip) {
+    try {
+      context.push('/history/detail', extra: trip);
+    } catch (_) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => TripDetailScreen(trip: trip)),
+      );
+    }
+  }
+
+  void _openAllTrips(BuildContext context) {
     HapticFeedback.selectionClick();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161616),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF333333)),
+    try {
+      context.push('/history/all');
+    } catch (_) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AllTripsScreen(tripsStream: widget.tripsStream),
         ),
-        title: const Row(
-          children: [
-            Icon(Icons.delete_outline_rounded, color: AppColors.criticalRed, size: 22),
-            SizedBox(width: 8),
-            Text(
-              'Delete Ride?',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to remove "${trip.title}" from your history? This cannot be undone.',
-          style: const TextStyle(color: Colors.white70, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.criticalRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final messenger = ScaffoldMessenger.of(context);
-              await _isarService.deleteTrip(trip.id);
-              HapticFeedback.heavyImpact();
-              messenger.showSnackBar(
-                SnackBar(
-                  backgroundColor: const Color(0xFF222222),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  content: const Text(
-                    'Ride deleted',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              );
-            },
-            child: const Text('Delete'),
-          ),
-        ],
+      );
+    }
+  }
+
+  Future<void> _pickDateFilter(BuildContext context, HudTheme theme) async {
+    final picked = await DateFilterSheet.show(
+      context,
+      current: _dateFilter,
+      theme: theme,
+    );
+    if (picked != null && mounted) {
+      setState(() => _dateFilter = picked);
+    }
+  }
+
+  Future<void> _exportFilteredCsv(
+    BuildContext context,
+    List<TripRecord> filteredTrips,
+  ) async {
+    if (filteredTrips.isEmpty) {
+      _showToast(context, 'No trips match the current filter to export.');
+      return;
+    }
+    final modeLabel = _filterMode?.label ?? 'All Modes';
+    unawaited(
+      AppJobQueue.instance.enqueueExportCsv(
+        filteredTrips,
+        filterLabel: '$modeLabel · ${_dateFilter.displayLabel}',
       ),
+    );
+    _showToast(
+      context,
+      'Export queued — check notifications when ready.',
     );
   }
 
-  void _confirmClearAll(BuildContext context) {
-    HapticFeedback.selectionClick();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161616),
+  Future<void> _importCsv(BuildContext context) async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['csv'],
+    );
+    if (!context.mounted || files.isEmpty) return;
+    final path = files.first.path;
+    if (path == null || path.isEmpty) {
+      _showToast(context, 'Unable to read selected file.');
+      return;
+    }
+    unawaited(AppJobQueue.instance.enqueueImportCsv(path));
+    _showToast(
+      context,
+      'Import queued — you\'ll be notified when finished.',
+    );
+  }
+
+  void _showToast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF1E1E1E),
+        behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF333333)),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         ),
-        title: const Text(
-          'Clear All Rides?',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
         ),
-        content: const Text(
-          'This will permanently delete all recorded trip telemetry and reset your history.',
-          style: TextStyle(color: Colors.white70, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.criticalRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              await _isarService.clearAllTrips();
-              HapticFeedback.heavyImpact();
-            },
-            child: const Text('Clear All'),
-          ),
-        ],
       ),
     );
   }
@@ -141,86 +138,231 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
     return StreamBuilder<List<TripRecord>>(
       stream: _effectiveStream,
       builder: (context, snapshot) {
-        final trips = snapshot.data ?? [];
-        final isLoading =
-            snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData;
+        final allTrips = snapshot.data ?? [];
+        final isLoading = snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData;
+
+        final filteredTrips = allTrips.where((t) {
+          final modeOk =
+              _filterMode == null || t.resolvedRideMode == _filterMode;
+          final dateOk = _dateFilter.matches(t.startTime);
+          return modeOk && dateOk;
+        }).toList();
+
+        final recentTrips = filteredTrips.take(5).toList();
 
         return Scaffold(
-          backgroundColor: Colors.black,
+          backgroundColor: theme.backgroundColor,
           appBar: AppBar(
-            backgroundColor: Colors.black,
+            backgroundColor: theme.backgroundColor,
             elevation: 0,
+            scrolledUnderElevation: 0,
             centerTitle: false,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white, size: 20),
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: theme.textColor,
+                size: 19,
+              ),
               onPressed: () {
                 HapticFeedback.selectionClick();
                 Navigator.of(context).pop();
               },
             ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Trip History',
-                  style: theme.getTelemetryTextStyle(
-                    fontSize: 20.0,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Recorded ride telemetry & insights',
-                  style: theme.getTelemetryTextStyle(
-                    fontSize: 12.0,
-                    color: Colors.white54,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
+            title: Text(
+              'Trip Summary',
+              style: theme.getTelemetryTextStyle(
+                fontSize: 19,
+                color: theme.textColor,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             actions: [
-              if (trips.isNotEmpty)
-                IconButton(
-                  tooltip: 'Clear All Rides',
-                  icon: const Icon(Icons.delete_sweep_rounded,
-                      color: Colors.white70, size: 22),
-                  onPressed: () => _confirmClearAll(context),
+              PopupMenuButton<String>(
+                tooltip: 'Export / Import CSV',
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  color: theme.subtitleColor,
+                  size: 21,
                 ),
-              const SizedBox(width: 8),
+                color: theme.isDarkMode
+                    ? const Color(0xFF1A1D24)
+                    : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                  side: theme.cardBorderSide,
+                ),
+                onSelected: (value) {
+                  if (value == 'export') {
+                    _exportFilteredCsv(context, filteredTrips);
+                  } else if (value == 'import') {
+                    _importCsv(context);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.file_upload_outlined,
+                          size: 18,
+                          color: theme.textColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Export Filtered CSV (${filteredTrips.length})',
+                          style: TextStyle(
+                            color: theme.textColor,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.file_download_outlined,
+                          size: 18,
+                          color: theme.textColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Import CSV Backup',
+                          style: TextStyle(
+                            color: theme.textColor,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
             ],
           ),
           body: isLoading
               ? Center(
-                  child: CircularProgressIndicator(color: AppColors.cyanAccent),
+                  child: CircularProgressIndicator(color: theme.speedNormal),
                 )
-              : trips.isEmpty
+              : allTrips.isEmpty
                   ? _buildEmptyState(context, theme)
                   : ListView(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                       children: [
-                        // Summary Banner
-                        _buildSummaryHeader(trips, isMetric, theme),
-                        const SizedBox(height: 20),
+                        // 1. All / Car / Motorbike Segmented Filter
+                        _buildModeFilterBar(theme),
+                        const SizedBox(height: 8),
 
-                        // Section Label
-                        Text(
-                          'PAST RIDES (${trips.length})',
-                          style: theme.getTelemetryTextStyle(
-                            fontSize: 12.0,
-                            color: Colors.white54,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
+                        // 2. Date Range Selector Pill
+                        _buildDateFilterPill(context, theme),
+                        const SizedBox(height: 14),
+
+                        // 3. Summary KPI Grid
+                        _buildSummaryKpis(filteredTrips, isMetric, theme),
+                        const SizedBox(height: 14),
+
+                        // 4. Telemetry Charts
+                        if (filteredTrips.isNotEmpty) ...[
+                          DistanceBarChartCard(
+                            trips: filteredTrips,
+                            theme: theme,
+                            isMetric: isMetric,
                           ),
-                        ),
-                        const SizedBox(height: 12),
+                          const SizedBox(height: 10),
+                        ],
+                        if (filteredTrips.length >= 2) ...[
+                          SpeedTrendChartCard(
+                            trips: filteredTrips,
+                            theme: theme,
+                            isMetric: isMetric,
+                          ),
+                          const SizedBox(height: 18),
+                        ] else ...[
+                          const SizedBox(height: 10),
+                        ],
 
-                        // Ride Cards
-                        ...trips.map((trip) => _buildTripCard(trip, isMetric, theme)),
-                        const SizedBox(height: 32),
+                        // 5. Recent 5 Rides Header + View All Action
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Recent Trips',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: theme.textColor,
+                              ),
+                            ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => _openAllTrips(context),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'View All',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.subtitleColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 16,
+                                    color: theme.subtitleColor,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+
+                        // 6. Recent 5 Minimalistic Ride Cards
+                        if (recentTrips.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: theme.cardBackgroundColor,
+                              borderRadius:
+                                  BorderRadius.circular(HudTheme.cardRadius),
+                              border: Border.fromBorderSide(
+                                theme.cardBorderSide,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'No trips match this filter.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: theme.subtitleColor,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          ...recentTrips.map(
+                            (trip) => MinimalTripCard(
+                              trip: trip,
+                              theme: theme,
+                              isMetric: isMetric,
+                              onTap: () => _openTripDetail(context, trip),
+                            ),
+                          ),
                       ],
                     ),
         );
@@ -228,148 +370,201 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
     );
   }
 
-  Widget _buildSummaryHeader(
-      List<TripRecord> trips, bool isMetric, HudTheme theme) {
+  Widget _buildDateFilterPill(BuildContext context, HudTheme theme) {
+    final isFiltered = _dateFilter.preset != TripDatePreset.allTime;
+    return Material(
+      color: theme.cardBackgroundColor,
+      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        onTap: () => _pickDateFilter(context, theme),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: isFiltered
+                ? Border.all(
+                    color: theme.speedNormal.withValues(alpha: 0.55),
+                    width: 0.9,
+                  )
+                : Border.fromBorderSide(theme.cardBorderSide),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_rounded,
+                size: 14,
+                color: isFiltered ? theme.speedNormal : theme.subtitleColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _dateFilter.displayLabel,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isFiltered ? FontWeight.w600 : FontWeight.w500,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+              if (isFiltered)
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _dateFilter = TripDateFilter.allTime);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: theme.subtitleColor,
+                    ),
+                  ),
+                ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: theme.subtitleColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeFilterBar(HudTheme theme) {
+    final options = <(RideMode?, String, IconData?)>[
+      (null, 'All', null),
+      (RideMode.car, 'Car', RideMode.car.icon),
+      (RideMode.motorbike, 'Motorbike', RideMode.motorbike.icon),
+    ];
+
+    final activeFg =
+        ThemeData.estimateBrightnessForColor(theme.speedNormal) ==
+                Brightness.dark
+            ? Colors.white
+            : Colors.black;
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: theme.cardBackgroundColor,
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
+      ),
+      child: Row(
+        children: options.map((entry) {
+          final isSelected = _filterMode == entry.$1;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _filterMode = entry.$1);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? theme.speedNormal : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (entry.$3 != null) ...[
+                      Icon(
+                        entry.$3,
+                        size: 15,
+                        color: isSelected ? activeFg : theme.subtitleColor,
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      entry.$2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? activeFg : theme.subtitleColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildSummaryKpis(
+    List<TripRecord> trips,
+    bool isMetric,
+    HudTheme theme,
+  ) {
     double totalKm = 0.0;
-    int totalMovingSeconds = 0;
-    int totalDurationSeconds = 0;
-    double maxSpeed = 0.0;
+    int totalSeconds = 0;
+    double peakSpeed = 0.0;
 
     for (final trip in trips) {
       totalKm += trip.distanceKm;
-      totalDurationSeconds += trip.durationSeconds;
-      totalMovingSeconds += trip.movingDurationSeconds > 0
+      totalSeconds += trip.movingDurationSeconds > 0
           ? trip.movingDurationSeconds
           : trip.durationSeconds;
-      if (trip.topSpeedKmh > maxSpeed) {
-        maxSpeed = trip.topSpeedKmh;
+      if (trip.topSpeedKmh > peakSpeed) {
+        peakSpeed = trip.topSpeedKmh;
       }
     }
 
     final displayDistance =
         isMetric ? totalKm : UnitConverter.kmToMiles(totalKm);
-    final distUnit = isMetric ? 'KM' : 'MI';
-
-    final displayTopSpeed =
-        isMetric ? maxSpeed : UnitConverter.kmhToMph(maxSpeed);
-    final speedUnit = isMetric ? 'KM/H' : 'MPH';
-
-    final avgDistPerRide =
-        trips.isNotEmpty ? displayDistance / trips.length : 0.0;
+    final distUnit = isMetric ? 'km' : 'mi';
+    final displayPeak =
+        isMetric ? peakSpeed : UnitConverter.kmhToMph(peakSpeed);
+    final speedUnit = isMetric ? 'km/h' : 'mph';
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header Pill & Badge
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: AppColors.cyanAccent,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.cyanAccent.withValues(alpha: 0.6),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'LIFETIME TELEMETRY',
-                    style: theme.getTelemetryTextStyle(
-                      fontSize: 11.0,
-                      color: Colors.white54,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E1E),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF2E2E2E)),
-                ),
-                child: Text(
-                  '${trips.length} ${trips.length == 1 ? 'ride' : 'rides'}',
-                  style: theme.getTelemetryTextStyle(
-                    fontSize: 11.0,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // Row 1: Total Distance & Time in Motion
         Row(
           children: [
             Expanded(
-              child: _buildSleekStatCard(
-                label: 'TOTAL DISTANCE',
+              child: _buildKpiTile(
+                label: 'Total Distance',
                 value: displayDistance.toStringAsFixed(1),
                 unit: distUnit,
-                subtitle: '${trips.length} total logged',
-                icon: Icons.route_rounded,
-                accentColor: AppColors.cyanAccent,
                 theme: theme,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
-              child: _buildSleekStatCard(
-                label: 'TIME IN SADDLE',
-                value: UnitConverter.formatMovingTime(totalMovingSeconds > 0
-                    ? totalMovingSeconds
-                    : totalDurationSeconds),
+              child: _buildKpiTile(
+                label: 'Active Time',
+                value: UnitConverter.formatMovingTime(totalSeconds),
                 unit: '',
-                subtitle: 'Active riding time',
-                icon: Icons.timer_outlined,
-                accentColor: theme.speedNormal,
                 theme: theme,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-
-        // Row 2: Record Peak & Avg Per Ride
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
-              child: _buildSleekStatCard(
-                label: 'RECORD PEAK',
-                value: displayTopSpeed.toStringAsFixed(0),
+              child: _buildKpiTile(
+                label: 'Peak Speed',
+                value: displayPeak.toStringAsFixed(0),
                 unit: speedUnit,
-                subtitle: 'All-time maximum',
-                icon: Icons.bolt_rounded,
-                accentColor: const Color(0xFFFFB800),
                 theme: theme,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
-              child: _buildSleekStatCard(
-                label: 'AVG PER RIDE',
-                value: avgDistPerRide.toStringAsFixed(1),
-                unit: distUnit,
-                subtitle: 'Average distance',
-                icon: Icons.explore_outlined,
-                accentColor: const Color(0xFF818CF8),
+              child: _buildKpiTile(
+                label: 'Total Trips',
+                value: '${trips.length}',
+                unit: trips.length == 1 ? 'trip' : 'trips',
                 theme: theme,
               ),
             ),
@@ -379,281 +574,62 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
     );
   }
 
-  Widget _buildSleekStatCard({
+  Widget _buildKpiTile({
     required String label,
     required String value,
     required String unit,
-    required String subtitle,
-    required IconData icon,
-    required Color accentColor,
     required HudTheme theme,
   }) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF141414),
+        color: theme.cardBackgroundColor,
         borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         border: Border.fromBorderSide(theme.cardBorderSide),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Icon badge + label
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: accentColor.withValues(alpha: 0.25),
-                    width: 1,
-                  ),
-                ),
-                child: Icon(
-                  icon,
-                  size: 14,
-                  color: accentColor,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.getTelemetryTextStyle(
-                    fontSize: 10.0,
-                    color: Colors.white54,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.7,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: theme.subtitleColor,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: 12),
-
-          // Primary Value + Unit
+          const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                value,
-                style: theme.getTelemetryTextStyle(
-                  fontSize: 20.0,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.getTelemetryTextStyle(
+                    fontSize: 21,
+                    color: theme.textColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (unit.isNotEmpty) ...[
-                const SizedBox(width: 3),
+                const SizedBox(width: 4),
                 Text(
                   unit,
-                  style: theme.getTelemetryTextStyle(
-                    fontSize: 10.0,
-                    color: accentColor,
-                    fontWeight: FontWeight.bold,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: theme.subtitleColor,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ],
           ),
-          const SizedBox(height: 4),
-
-          // Subtitle / context
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.0,
-              color: Colors.white38,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildTripCard(TripRecord trip, bool isMetric, HudTheme theme) {
-    final dist = isMetric ? trip.distanceKm : UnitConverter.kmToMiles(trip.distanceKm);
-    final distUnit = isMetric ? 'km' : 'mi';
-
-    final avgSpeed = isMetric ? trip.avgSpeedKmh : UnitConverter.kmhToMph(trip.avgSpeedKmh);
-    final maxSpeed = isMetric ? trip.topSpeedKmh : UnitConverter.kmhToMph(trip.topSpeedKmh);
-    final speedUnit = isMetric ? 'km/h' : 'mph';
-
-    final dateStr = DateFormat('EEE, MMM d, yyyy').format(trip.startTime);
-    final timeStr = DateFormat('h:mm a').format(trip.startTime);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141414),
-        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-        border: Border.fromBorderSide(theme.cardBorderSide),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            context.push('/history/detail', extra: trip);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header: Title & Date & Actions
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  trip.title.isEmpty ? 'Recorded Ride' : trip.title,
-                                  style: theme.getTelemetryTextStyle(
-                                    fontSize: 16.0,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 13,
-                                color: Colors.white30,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '$dateStr • $timeStr',
-                            style: theme.getTelemetryTextStyle(
-                              fontSize: 12.0,
-                              color: Colors.white54,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          size: 20, color: Colors.white38),
-                      onPressed: () => _confirmDeleteTrip(context, trip),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const Divider(color: Color(0xFF222222), height: 1),
-                const SizedBox(height: 14),
-
-                // Metrics Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildTripMetric(
-                      label: 'DISTANCE',
-                      value: dist.toStringAsFixed(1),
-                      unit: distUnit,
-                      theme: theme,
-                      highlight: true,
-                    ),
-                    _buildTripMetric(
-                      label: 'DURATION',
-                      value: UnitConverter.formatMovingTime(
-                          trip.movingDurationSeconds > 0
-                              ? trip.movingDurationSeconds
-                              : trip.durationSeconds),
-                      unit: '',
-                      theme: theme,
-                    ),
-                    _buildTripMetric(
-                      label: 'AVG SPEED',
-                      value: avgSpeed.toStringAsFixed(1),
-                      unit: speedUnit,
-                      theme: theme,
-                    ),
-                    _buildTripMetric(
-                      label: 'MAX SPEED',
-                      value: maxSpeed.toStringAsFixed(1),
-                      unit: speedUnit,
-                      theme: theme,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTripMetric({
-    required String label,
-    required String value,
-    required String unit,
-    required HudTheme theme,
-    bool highlight = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.getTelemetryTextStyle(
-            fontSize: 10.0,
-            color: Colors.white38,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.8,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              value,
-              style: theme.getTelemetryTextStyle(
-                fontSize: 16.0,
-                color: highlight ? theme.speedNormal : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (unit.isNotEmpty) ...[
-              const SizedBox(width: 2),
-              Text(
-                unit,
-                style: theme.getTelemetryTextStyle(
-                  fontSize: 10.0,
-                  color: Colors.white54,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
     );
   }
 
@@ -665,50 +641,50 @@ class _TripHistoryScreenState extends ConsumerState<TripHistoryScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 80,
-              height: 80,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
-                color: const Color(0xFF141414),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF262626), width: 1.5),
+                color: theme.cardBackgroundColor,
+                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                border: Border.fromBorderSide(theme.cardBorderSide),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.route_rounded,
-                size: 38,
-                color: AppColors.cyanAccent,
+                size: 32,
+                color: theme.subtitleColor,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'No Recorded Trips Yet',
+              style: theme.getTelemetryTextStyle(
+                fontSize: 19,
+                color: theme.textColor,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Tap Start on the dashboard when you head out, or import a previously exported CSV backup from the menu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: theme.subtitleColor,
+                height: 1.45,
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              'No Recorded Rides Yet',
-              style: theme.getTelemetryTextStyle(
-                fontSize: 20.0,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Whenever you take off, tap "Start Trip" on the bottom dashboard toolbar. Your route distance, duration, and top speeds will automatically be saved here.',
-              textAlign: TextAlign.center,
-              style: theme.getTelemetryTextStyle(
-                fontSize: 14.0,
-                color: Colors.white54,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 28),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1E1E1E),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.textColor,
+                side: theme.cardBorderSide,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Color(0xFF333333)),
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                 ),
               ),
-              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              icon: const Icon(Icons.arrow_back_rounded, size: 17),
               label: const Text('Back to Dashboard'),
               onPressed: () {
                 HapticFeedback.selectionClick();

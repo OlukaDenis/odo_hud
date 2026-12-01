@@ -62,7 +62,7 @@ void main() {
 
       // 1. Verify Header
       expect(find.text('Morning Canyon Ride'), findsOneWidget);
-      expect(find.text('Ride Details'), findsOneWidget);
+      expect(find.text('Trip Details'), findsOneWidget);
 
       // 2. Verify Primary Stats
       expect(find.text('24.50'), findsOneWidget); // Distance
@@ -71,7 +71,7 @@ void main() {
       expect(find.text('64.2'), findsOneWidget); // Peak Speed
 
       // 3. Verify Tempo & Rest Breakdown
-      expect(find.text('RIDE TEMPO & REST TIME'), findsOneWidget);
+      expect(find.text('TRIP TEMPO & REST TIME'), findsOneWidget);
       expect(find.textContaining('In Motion: 00:40:00'), findsOneWidget);
       expect(find.textContaining('Stopped / Idle: 00:05:00'), findsOneWidget);
 
@@ -79,17 +79,17 @@ void main() {
       expect(find.text('No GPS Route Path Recorded'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Ride Finished & Saved'),
+        find.text('Trip Finished & Saved'),
         200.0,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
       expect(find.text('JOURNEY TIMELINE & EVENTS'), findsOneWidget);
-      expect(find.text('Ride Started'), findsOneWidget);
-      expect(find.text('Ride Paused / Rest Stop'), findsOneWidget);
-      expect(find.text('Ride Resumed'), findsOneWidget);
-      expect(find.text('Ride Finished & Saved'), findsOneWidget);
+      expect(find.text('Trip Started'), findsOneWidget);
+      expect(find.text('Trip Paused / Rest Stop'), findsOneWidget);
+      expect(find.text('Trip Resumed'), findsOneWidget);
+      expect(find.text('Trip Finished & Saved'), findsOneWidget);
     });
 
     testWidgets('renders interactive route map card when GPS route points exist',

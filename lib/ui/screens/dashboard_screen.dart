@@ -104,7 +104,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             const SizedBox(width: 10),
             Text(
-              isRecording ? 'Discard Ride?' : 'Reset Trip Meters?',
+              isRecording ? 'Discard Trip?' : 'Reset Trip Meters?',
               style: TextStyle(
                 color: theme.textColor,
                 fontSize: 18,
@@ -115,7 +115,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         content: Text(
           isRecording
-              ? 'This will cancel the active recording and reset all trip counters to 0. The current ride will not be saved.'
+              ? 'This will cancel the active recording and reset all trip counters to 0. The current trip will not be saved.'
               : 'Reset active trip distance, moving time, and average speed to 0.0? Your overall lifetime odometer will be preserved.',
           style: TextStyle(
             color: theme.subtitleColor,
@@ -155,7 +155,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                   duration: const Duration(seconds: 2),
                   content: Text(
-                    isRecording ? 'Ride discarded' : 'Trip meters reset to 0.0',
+                    isRecording ? 'Trip discarded' : 'Trip meters reset to 0.0',
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -251,7 +251,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ride Saved!',
+                        'Trip Saved!',
                         style: TextStyle(
                           fontSize: 18,
                           color: theme.textColor,
@@ -339,7 +339,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       _openTripDetail(trip);
                     },
                     child: const Text(
-                      'View Ride Details',
+                      'View Trip Details',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),

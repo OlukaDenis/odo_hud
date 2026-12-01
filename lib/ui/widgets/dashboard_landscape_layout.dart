@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../models/telemetry_state.dart';
 import 'auxiliary_grid.dart';
+import 'ride_mode_switch.dart';
 import 'speed_display.dart';
 
 class DashboardLandscapeLayout extends StatelessWidget {
@@ -34,21 +35,35 @@ class DashboardLandscapeLayout extends StatelessWidget {
 
     return Row(
       children: [
-        // Left 55%: Full-height Speed Numeral (completely uninterrupted)
+        // Left 3/4 (75%): Speedometer / Map Skin + Floating Ride Mode Switch
         Expanded(
-          flex: 11,
-          child: SpeedDisplay(
-            currentSpeed: currentSpeed,
-            speedKmh: telemetry.displaySpeedKmh,
-            isMetric: isMetric,
-            theme: theme,
-            onTap: onSelectSkin,
+          flex: 3,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: SpeedDisplay(
+                  currentSpeed: currentSpeed,
+                  speedKmh: telemetry.displaySpeedKmh,
+                  isMetric: isMetric,
+                  theme: theme,
+                  onTap: onSelectSkin,
+                ),
+              ),
+              Positioned(
+                bottom: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: RideModeSwitch(theme: theme),
+                ),
+              ),
+            ],
           ),
         ),
 
-        // Right 45%: 2x2 Auxiliary Grid + Action Bar (matching exact width of the grid)
+        // Right 1/4 (25%): Compact 2×2 Telemetry Grid + Action Bar
         Expanded(
-          flex: 9,
+          flex: 1,
           child: Column(
             children: [
               Expanded(

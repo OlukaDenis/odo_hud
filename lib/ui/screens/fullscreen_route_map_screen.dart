@@ -167,7 +167,7 @@ class _FullscreenRouteMapScreenState
                           ),
                           child: Text(
                             widget.trip.title.isEmpty
-                                ? 'Recorded Ride'
+                                ? 'Recorded Trip'
                                 : widget.trip.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

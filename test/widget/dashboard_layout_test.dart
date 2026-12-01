@@ -5,7 +5,6 @@ import 'package:odo_hud/data/models/theme_config_record.dart';
 import 'package:odo_hud/models/telemetry_state.dart';
 import 'package:odo_hud/ui/widgets/action_bar.dart';
 import 'package:odo_hud/ui/widgets/auxiliary_grid.dart';
-import 'package:odo_hud/ui/widgets/compass/compass_dial.dart';
 import 'package:odo_hud/ui/widgets/metric_card.dart';
 import 'package:odo_hud/ui/widgets/speed_display.dart';
 import 'package:odo_hud/ui/widgets/top_status_bar.dart';
@@ -112,15 +111,13 @@ void main() {
     });
 
     testWidgets(
-      'AuxiliaryGrid renders all 4 telemetry tiles and top icon-only actions',
+      'AuxiliaryGrid renders all 4 telemetry tiles including Max Speed',
       (tester) async {
-        bool hudToggled = false;
-        bool orientationToggled = false;
-
         const telemetry = TelemetryState(
           tripDistanceKm: 34.8,
           movingTimeSeconds: 2535, // 00:42:15
           averageSpeedKmh: 52.0,
+          maxSpeedKmh: 96.0,
           headingDegrees: 315.0,
           cardinalDirection: 'NW',
         );
@@ -135,40 +132,21 @@ void main() {
                   telemetry: telemetry,
                   theme: testTheme,
                   isMetric: true,
-                  isHudMirrored: false,
-                  onToggleHud: () => hudToggled = true,
-                  isLandscape: false,
-                  onToggleOrientation: () => orientationToggled = true,
                 ),
               ),
             ),
           ),
         );
 
-        // Verify metric cards
+        // Verify all 4 telemetry metric cards
         expect(find.text('Trip Distance'), findsOneWidget);
+        expect(find.text('34.8'), findsOneWidget);
         expect(find.text('Moving Time'), findsOneWidget);
         expect(find.text('00:42:15'), findsOneWidget);
         expect(find.text('Average Speed'), findsOneWidget);
-        expect(find.text('Compass'), findsOneWidget);
-        expect(find.byType(CompassDial), findsOneWidget);
-
-        // Verify icon-only buttons (no text for HUD Flip or Landscape)
-        expect(find.text('HUD Flip'), findsNothing);
-        expect(find.text('Landscape'), findsNothing);
-        expect(find.byIcon(Icons.flip_rounded), findsOneWidget);
-        expect(
-          find.byIcon(Icons.stay_current_landscape_rounded),
-          findsOneWidget,
-        );
-
-        // Tap HUD Flip icon
-        await tester.tap(find.byIcon(Icons.flip_rounded));
-        expect(hudToggled, isTrue);
-
-        // Tap Landscape icon
-        await tester.tap(find.byIcon(Icons.stay_current_landscape_rounded));
-        expect(orientationToggled, isTrue);
+        expect(find.text('52'), findsOneWidget);
+        expect(find.text('Max Speed'), findsOneWidget);
+        expect(find.text('96'), findsOneWidget);
       },
     );
 

@@ -5,6 +5,7 @@ import '../core/theme/hud_theme.dart';
 import '../data/database/isar_service.dart';
 import '../data/models/theme_config_record.dart';
 
+import 'ride_mode_provider.dart';
 import 'speed_font_size_provider.dart';
 
 final themeConfigProvider =
@@ -15,7 +16,12 @@ final themeConfigProvider =
 final hudThemeProvider = Provider<HudTheme>((ref) {
   final config = ref.watch(themeConfigProvider);
   final fontScale = ref.watch(speedFontScaleProvider);
-  return HudTheme(config, speedFontScale: fontScale);
+  final rideModeState = ref.watch(rideModeProvider);
+  return HudTheme(
+    config,
+    speedFontScale: fontScale,
+    rideModeProfile: rideModeState.activeProfile,
+  );
 });
 
 class ThemeConfigNotifier extends StateNotifier<ThemeConfigRecord> {

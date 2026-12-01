@@ -2,9 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/hud_theme.dart';
 import '../../../core/utils/route_polyline_builder.dart';
 import '../../../models/map_theme_option.dart';
@@ -15,9 +15,11 @@ import '../settings/map_theme_selection_sheet.dart';
 
 /// 4th Speedometer Skin: Live Google Maps Navigation View.
 ///
-/// Defaults to North-Up (fixed bearing 0°) and Light map theme (adjustable in
-/// Settings or via the bottom-right layer button). Renders an enlarged
-/// bottom-left Speed Pill and bottom-right map controls for thumb ergonomics.
+/// - Defaults to North-Up (fixed bearing 0°) and Light map theme (adjustable
+///   live from the bottom-right theme button or Settings).
+/// - Shows the user's current location even before tapping Start (via a
+///   lightweight one-shot lookup) while keeping trip counters & tracking idle.
+/// - Anchors an enlarged Speed Pill at bottom-left and map controls at bottom-right.
 class MapSpeedSkin extends ConsumerStatefulWidget {
   final double currentSpeed;
   final double speedKmh;
@@ -42,18 +44,17 @@ class MapSpeedSkin extends ConsumerStatefulWidget {
 
 class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
   static const LatLng _fallbackCenter = LatLng(0.0, 0.0);
-
-  /// Minimum vehicle speed (km/h) before Heading-Up mode rotates camera bearing.
   static const double _minBearingRotationSpeedKmh = 5.0;
-
-  /// Minimum angular delta (degrees) to animate a bearing update in Heading-Up mode.
   static const double _minBearingDeltaDegrees = 8.0;
 
   GoogleMapController? _mapController;
   bool _isAutoFollowing = true;
-  bool _isHeadingUp = false; // Default North-Up so map never spins erratically
+  bool _isHeadingUp = false;
   bool _isProgrammaticMove = false;
   Timer? _programmaticResetTimer;
+
+  /// One-shot current location used when the trip hasn't been started yet
+  LatLng? _idleCurrentLocation;
 
   // Memoized polylines
   Set<Polyline> _cachedPolylines = const {};
@@ -65,10 +66,59 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
   double _lastCameraBearing = 0.0;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.mapBuilderOverride == null) {
+      _fetchIdleCurrentLocation();
+    }
+  }
+
+  @override
   void dispose() {
     _programmaticResetTimer?.cancel();
     _mapController?.dispose();
     super.dispose();
+  }
+
+  /// Performs a one-shot location lookup so the map centers on the user's
+  /// current location even before the user taps Start (no continuous tracking).
+  Future<void> _fetchIdleCurrentLocation() async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null && mounted) {
+        final pos = LatLng(lastKnown.latitude, lastKnown.longitude);
+        setState(() => _idleCurrentLocation = pos);
+        _animateCameraToUser(pos.latitude, pos.longitude, 0.0, 0.0, force: true);
+      }
+
+      final current = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      if (mounted) {
+        final pos = LatLng(current.latitude, current.longitude);
+        setState(() => _idleCurrentLocation = pos);
+        if (_isAutoFollowing && !ref.read(telemetryProvider).isRecordingTrip) {
+          _animateCameraToUser(
+            pos.latitude,
+            pos.longitude,
+            0.0,
+            0.0,
+            force: true,
+          );
+        }
+      }
+    } catch (_) {
+      // Silently ignore if location services are off or unavailable
+    }
   }
 
   int _computeThemeSignature(HudTheme theme, MapThemeOption mapTheme) {
@@ -137,14 +187,12 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
     if (controller == null) return;
     if (lat == 0.0 && lng == 0.0) return;
 
-    // Determine target bearing cleanly:
-    // - In North-Up mode: strictly 0° (never rotates)
-    // - In Heading-Up mode: only rotate when actually moving >= 5 km/h
-    //   and heading shifted by >= 8° to eliminate jitter/spinning.
     double targetBearing = 0.0;
     if (_isHeadingUp) {
       if (speedKmh >= _minBearingRotationSpeedKmh &&
-          (force || _shortestAngleDiff(heading, _lastCameraBearing) >= _minBearingDeltaDegrees)) {
+          (force ||
+              _shortestAngleDiff(heading, _lastCameraBearing) >=
+                  _minBearingDeltaDegrees)) {
         targetBearing = heading;
       } else {
         targetBearing = _lastCameraBearing;
@@ -199,6 +247,16 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
         telemetry.currentSpeedKmh,
         force: true,
       );
+    } else if (_idleCurrentLocation != null) {
+      _animateCameraToUser(
+        _idleCurrentLocation!.latitude,
+        _idleCurrentLocation!.longitude,
+        0.0,
+        0.0,
+        force: true,
+      );
+    } else if (widget.mapBuilderOverride == null) {
+      _fetchIdleCurrentLocation();
     }
   }
 
@@ -211,10 +269,16 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
       }
       _isAutoFollowing = true;
     });
-    if (telemetry.latitude != 0.0 || telemetry.longitude != 0.0) {
+    final lat = telemetry.latitude != 0.0
+        ? telemetry.latitude
+        : (_idleCurrentLocation?.latitude ?? 0.0);
+    final lng = telemetry.longitude != 0.0
+        ? telemetry.longitude
+        : (_idleCurrentLocation?.longitude ?? 0.0);
+    if (lat != 0.0 || lng != 0.0) {
       _animateCameraToUser(
-        telemetry.latitude,
-        telemetry.longitude,
+        lat,
+        lng,
         telemetry.headingDegrees,
         telemetry.currentSpeedKmh,
         force: true,
@@ -245,11 +309,12 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
       });
     }
 
-    final hasValidCoords =
+    final bool hasTelemetryCoords =
         telemetry.latitude != 0.0 || telemetry.longitude != 0.0;
-    final initialTarget = hasValidCoords
+    final LatLng? activeTarget = hasTelemetryCoords
         ? LatLng(telemetry.latitude, telemetry.longitude)
-        : _fallbackCenter;
+        : _idleCurrentLocation;
+    final initialTarget = activeTarget ?? _fallbackCenter;
 
     final speedColor = theme.getSpeedColor(widget.speedKmh);
     final speedText = widget.currentSpeed.round().toString();
@@ -265,13 +330,13 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                 : GoogleMap(
                     initialCameraPosition: CameraPosition(
                       target: initialTarget,
-                      zoom: hasValidCoords ? 16.2 : 2.0,
+                      zoom: activeTarget != null ? 16.2 : 2.0,
                       tilt: 0.0,
                       bearing: 0.0,
                     ),
                     style: mapTheme.mapStyleJson,
                     mapType: mapTheme.mapType,
-                    myLocationEnabled: telemetry.isRecordingTrip,
+                    myLocationEnabled: true,
                     myLocationButtonEnabled: false,
                     compassEnabled: false,
                     zoomControlsEnabled: false,
@@ -282,10 +347,10 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                     markers: _buildMarkers(telemetry),
                     onMapCreated: (controller) {
                       _mapController = controller;
-                      if (hasValidCoords) {
+                      if (activeTarget != null) {
                         _animateCameraToUser(
-                          telemetry.latitude,
-                          telemetry.longitude,
+                          activeTarget.latitude,
+                          activeTarget.longitude,
                           telemetry.headingDegrees,
                           telemetry.currentSpeedKmh,
                           force: true,
@@ -301,61 +366,6 @@ class _MapSpeedSkinState extends ConsumerState<MapSpeedSkin> {
                     },
                   ),
           ),
-
-          // Status Pill when idle or waiting for initial GPS lock
-          if (!hasValidCoords)
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.cardBackgroundColor.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-                  border: Border.fromBorderSide(theme.cardBorderSide),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (telemetry.isRecordingTrip) ...[
-                      const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.gpsSearching,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Acquiring GPS location...',
-                        style: theme.getTelemetryTextStyle(
-                          fontSize: 12,
-                          color: theme.textColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ] else ...[
-                      Icon(
-                        Icons.play_circle_outline_rounded,
-                        size: 16,
-                        color: theme.subtitleColor,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Tap Start to track route',
-                        style: theme.getTelemetryTextStyle(
-                          fontSize: 12,
-                          color: theme.textColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
 
           // Bottom-Left: Enlarged High-Contrast Floating Speed Pill
           Positioned(

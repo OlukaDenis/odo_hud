@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../data/database/isar_service.dart';
 import '../services/permission_service.dart';
 import '../data/models/trip_record.dart';
+import '../ui/screens/all_trips_screen.dart';
 import '../ui/screens/dashboard_screen.dart';
 import '../ui/screens/fullscreen_dashboard_screen.dart';
 import '../ui/screens/fullscreen_route_map_screen.dart';
@@ -55,6 +56,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/history',
         builder: (context, state) => const TripHistoryScreen(),
         routes: [
+          GoRoute(
+            path: 'all',
+            builder: (context, state) => const AllTripsScreen(),
+          ),
           GoRoute(
             path: 'detail',
             builder: (context, state) {

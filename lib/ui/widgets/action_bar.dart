@@ -236,7 +236,7 @@ class _ResetButton extends StatelessWidget {
       color: Colors.transparent,
       child: Tooltip(
         message: isRecordingTrip
-            ? 'Discard Ride & Reset'
+            ? 'Discard Trip & Reset'
             : 'Reset Trip Counters',
         child: InkWell(
           onTap: () {
