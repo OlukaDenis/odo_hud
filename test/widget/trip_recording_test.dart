@@ -169,16 +169,16 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Ride Summary'), findsOneWidget);
-      expect(find.text('No Recorded Rides Yet'), findsOneWidget);
+      expect(find.text('Trip Summary'), findsOneWidget);
+      expect(find.text('No Recorded Trips Yet'), findsOneWidget);
       expect(find.text('Back to Dashboard'), findsOneWidget);
     });
 
-    testWidgets('TripHistoryScreen renders Ride Summary dashboard with KPIs, charts, and minimalistic cards',
+    testWidgets('TripHistoryScreen renders Trip Summary dashboard with KPIs, charts, and minimalistic cards',
         (tester) async {
       final trip1 = TripRecord()
         ..id = 1
-        ..title = 'Sunday Morning Ride'
+        ..title = 'Sunday Morning Trip'
         ..startTime = DateTime(2026, 10, 4, 9, 0)
         ..distanceKm = 15.0
         ..durationSeconds = 1800
@@ -211,8 +211,8 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      // Verify Ride Summary header, filter tabs, and KPI cards
-      expect(find.text('Ride Summary'), findsOneWidget);
+      // Verify Trip Summary header, filter tabs, and KPI cards
+      expect(find.text('Trip Summary'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Car'), findsOneWidget);
       expect(find.text('Motorbike'), findsOneWidget);
@@ -222,7 +222,7 @@ void main() {
       expect(find.text('01:30:00'), findsOneWidget); // 1800 + 3600
       expect(find.text('Peak Speed'), findsOneWidget);
       expect(find.text('60'), findsOneWidget); // max(50, 60)
-      expect(find.text('Total Rides'), findsOneWidget);
+      expect(find.text('Total Trips'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
     });
   });

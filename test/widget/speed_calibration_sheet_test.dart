@@ -19,12 +19,12 @@ void main() {
       );
 
       // Verify card components
-      expect(find.text('SPEEDOMETER CALIBRATION'), findsOneWidget);
-      expect(find.text('Speed Calibration'), findsOneWidget);
-      expect(find.text('OFF'), findsOneWidget);
+      expect(find.text('CALIBRATION'), findsOneWidget);
+      expect(find.text('Speed Offset'), findsOneWidget);
+      expect(find.text('True GPS'), findsOneWidget);
 
       // Tap card to open modal sheet
-      await tester.tap(find.text('Speed Calibration'));
+      await tester.tap(find.text('Speed Offset'));
       await tester.pumpAndSettle();
 
       // Verify bottom sheet content
