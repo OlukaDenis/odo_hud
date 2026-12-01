@@ -11,6 +11,7 @@ import '../../data/models/trip_record.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../widgets/action_bar.dart';
+import '../widgets/compass/compass_bottom_sheet.dart';
 import '../widgets/dashboard_landscape_layout.dart';
 import '../widgets/dashboard_portrait_layout.dart';
 import '../widgets/speed_skin_selection_sheet.dart';
@@ -184,36 +185,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       }
     } else {
       await notifier.startTripRecording();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF1E1E1E),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: const BorderSide(color: Color(0xFF333333)),
-            ),
-            duration: const Duration(seconds: 2),
-            content: const Row(
-              children: [
-                Icon(
-                  Icons.fiber_manual_record_rounded,
-                  color: Colors.redAccent,
-                  size: 16,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  'Trip recording active',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
     }
   }
 
@@ -464,6 +435,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onOpenSettings: _openSettings,
                     onOpenTripHistory: _openTripHistory,
                     onOpenFullscreen: _openFullscreen,
+                    onOpenCompass: () => CompassBottomSheet.show(context),
                     isRecordingTrip: telemetry.isRecordingTrip,
                     isTripPaused: telemetry.isTripPaused,
                     recordedTripSeconds: telemetry.recordedTripSeconds,

@@ -95,6 +95,7 @@ enum MapThemeOption {
     }
   }
 
+  /// Custom Google Maps JSON style, or `null` when using native Google styling.
   String? get mapStyleJson {
     switch (this) {
       case MapThemeOption.light:
@@ -109,6 +110,8 @@ enum MapThemeOption {
     }
   }
 
+  /// Whether this map background is predominantly light (used to keep white
+  /// normal-speed polylines clearly visible).
   bool get isLightBackground {
     switch (this) {
       case MapThemeOption.light:

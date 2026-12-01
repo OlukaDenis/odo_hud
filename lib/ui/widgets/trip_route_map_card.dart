@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../core/constants/map_styles.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/route_polyline_builder.dart';
 import '../../data/models/trip_record.dart';
 import '../../models/route_point.dart';
+import '../../providers/map_theme_provider.dart';
 
 /// Builds Start, Pause, and Finish [Marker]s for a recorded trip's route.
 Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
   if (points.isEmpty) return const {};
   final markers = <Marker>{};
 
-  // Start marker
   final first = points.first;
   markers.add(
     Marker(
@@ -25,7 +25,6 @@ Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
     ),
   );
 
-  // Pause markers matched to nearest RoutePoint by timestamp
   final pauseEvents = trip.events.where((e) => e.type == 'pause').toList();
   for (int i = 0; i < pauseEvents.length; i++) {
     final pauseMs = pauseEvents[i].timestamp.millisecondsSinceEpoch;
@@ -48,7 +47,6 @@ Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
     );
   }
 
-  // Finish marker
   if (points.length >= 2) {
     final last = points.last;
     markers.add(
@@ -65,12 +63,7 @@ Set<Marker> buildTripRouteMarkers(TripRecord trip, List<RoutePoint> points) {
 }
 
 /// Interactive route map card displayed inside [TripDetailScreen].
-///
-/// Shows an auto-fitted Google Map with speed-colored route polylines,
-/// Start/Pause/Finish markers, a speed-zone legend, and an expand button
-/// to open [FullscreenRouteMapScreen]. Gracefully renders a clean fallback
-/// for legacy rides recorded without GPS coordinates.
-class TripRouteMapCard extends StatefulWidget {
+class TripRouteMapCard extends ConsumerStatefulWidget {
   final TripRecord trip;
   final HudTheme theme;
   final bool isMetric;
@@ -89,10 +82,10 @@ class TripRouteMapCard extends StatefulWidget {
   });
 
   @override
-  State<TripRouteMapCard> createState() => _TripRouteMapCardState();
+  ConsumerState<TripRouteMapCard> createState() => _TripRouteMapCardState();
 }
 
-class _TripRouteMapCardState extends State<TripRouteMapCard> {
+class _TripRouteMapCardState extends ConsumerState<TripRouteMapCard> {
   GoogleMapController? _controller;
   late List<RoutePoint> _points;
 
@@ -125,7 +118,6 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
         CameraUpdate.newLatLngBounds(bounds, 48),
       );
     } catch (_) {
-      // Retry once after layout completes if map dimensions weren't ready yet
       await Future.delayed(const Duration(milliseconds: 250));
       if (!mounted) return;
       try {
@@ -148,6 +140,7 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
+    final mapTheme = ref.watch(mapThemeProvider);
 
     if (_points.isEmpty) {
       return _buildNoRouteFallback(theme);
@@ -156,23 +149,22 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
     final polylines = RoutePolylineBuilder.buildPolylines(
       points: _points,
       theme: theme,
+      isLightMap: mapTheme.isLightBackground,
       width: 5,
       idPrefix: 'detail_route',
     );
     final markers = buildTripRouteMarkers(widget.trip, _points);
     final initialTarget = LatLng(_points.first.latitude, _points.first.longitude);
-    final mapStyle =
-        theme.isDarkMode ? MapStyles.amoledDark : MapStyles.cleanLight;
 
     return Container(
       height: 224,
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor, width: 1.2),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         child: Stack(
           children: [
             Positioned.fill(
@@ -183,8 +175,8 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
                         target: initialTarget,
                         zoom: 14.5,
                       ),
-                      style: mapStyle,
-                      mapType: MapType.normal,
+                      style: mapTheme.mapStyleJson,
+                      mapType: mapTheme.mapType,
                       myLocationEnabled: false,
                       myLocationButtonEnabled: false,
                       zoomControlsEnabled: false,
@@ -214,8 +206,8 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
                           ? const Color(0xFF0D1016)
                           : Colors.white)
                       .withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: theme.cardBorderColor),
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                  border: Border.fromBorderSide(theme.cardBorderSide),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -226,6 +218,7 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
                       color: RoutePolylineBuilder.colorForTier(
                         SpeedTier.normal,
                         theme,
+                        isLightMap: mapTheme.isLightBackground,
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -243,7 +236,7 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
               ),
             ),
 
-            // Top-Right Expand Fullscreen Button (44×44 touch target)
+            // Top-Right Expand Fullscreen Button
             Positioned(
               top: 10,
               right: 10,
@@ -253,20 +246,21 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: _handleExpand,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                     child: Ink(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: (theme.isDarkMode
                                 ? const Color(0xFF0D1016)
                                 : Colors.white)
                             .withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.cardBorderColor),
+                        borderRadius:
+                            BorderRadius.circular(HudTheme.cardRadius),
+                        border: Border.fromBorderSide(theme.cardBorderSide),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
+                            color: Colors.black.withValues(alpha: 0.22),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -290,6 +284,7 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
               child: RouteSpeedLegendPill(
                 theme: theme,
                 isMetric: widget.isMetric,
+                isLightMap: mapTheme.isLightBackground,
               ),
             ),
           ],
@@ -300,27 +295,27 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
 
   Widget _buildNoRouteFallback(HudTheme theme) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: theme.isDarkMode
                   ? Colors.white.withValues(alpha: 0.06)
                   : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
             ),
             child: Icon(
               Icons.map_outlined,
               color: theme.subtitleColor,
-              size: 22,
+              size: 20,
             ),
           ),
           const SizedBox(width: 12),
@@ -358,11 +353,13 @@ class _TripRouteMapCardState extends State<TripRouteMapCard> {
 class RouteSpeedLegendPill extends StatelessWidget {
   final HudTheme theme;
   final bool isMetric;
+  final bool? isLightMap;
 
   const RouteSpeedLegendPill({
     super.key,
     required this.theme,
     required this.isMetric,
+    this.isLightMap,
   });
 
   @override
@@ -370,14 +367,15 @@ class RouteSpeedLegendPill extends StatelessWidget {
     final normalColor = RoutePolylineBuilder.colorForTier(
       SpeedTier.normal,
       theme,
+      isLightMap: isLightMap,
     );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: (theme.isDarkMode ? const Color(0xFF0D1016) : Colors.white)
             .withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

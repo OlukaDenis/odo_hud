@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
-import '../../core/utils/unit_converter.dart';
-import 'hud_quick_actions.dart';
 
-/// Sleek Top Toolbar replacing the former status bar.
-/// Clock and battery have been removed to reduce clutter and focus purely on telemetry.
-/// Features live GPS status, live trip recording badge, Trip History, and Settings.
+/// Compact, responsive Top Toolbar housing GPS signal status and all HUD
+/// quick actions (Compass, HUD Mirror, Orientation, Fullscreen, Trip History,
+/// Speedometer Skin, and Settings) in a single overflow-safe row.
 class TopStatusBar extends StatefulWidget {
   final bool isGpsLocked;
   final double gpsAccuracyMeters;
@@ -15,11 +13,12 @@ class TopStatusBar extends StatefulWidget {
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenTripHistory;
   final VoidCallback? onOpenFullscreen;
+  final VoidCallback? onOpenCompass;
   final bool isRecordingTrip;
   final bool isTripPaused;
   final int recordedTripSeconds;
   final double recordedTripDistanceKm;
-  final int batteryPercent; // Retained for backwards compatibility if needed
+  final int batteryPercent;
   final bool isLandscape;
   final bool isHudMirrored;
   final VoidCallback? onToggleHud;
@@ -34,6 +33,7 @@ class TopStatusBar extends StatefulWidget {
     required this.onOpenSettings,
     required this.onOpenTripHistory,
     this.onOpenFullscreen,
+    this.onOpenCompass,
     this.isRecordingTrip = false,
     this.isTripPaused = false,
     this.recordedTripSeconds = 0,
@@ -76,86 +76,143 @@ class _TopStatusBarState extends State<TopStatusBar>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: widget.theme.backgroundColor,
-        border: Border(
-          bottom: BorderSide(
-            color: widget.theme.cardBorderColor.withValues(alpha: 0.2),
-            width: 1.0,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Left: GPS Status Pill
-          _buildGpsPill(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final isNarrow = width < 380;
+        final isCompact = width < 430;
+        final double btnSize = isNarrow ? 32.0 : (isCompact ? 35.0 : 38.0);
+        final double iconSize = isNarrow ? 17.0 : 19.0;
+        final double gap = isNarrow ? 4.0 : 5.0;
+        final double horizontalPadding = isNarrow ? 10.0 : 14.0;
 
-          const SizedBox(width: 8),
+        final List<Widget> actionButtons = [];
 
-          // Center: Active Trip Recording Badge (when recording)
-          if (widget.isRecordingTrip)
-            Expanded(
-              child: _buildRecordingIndicator(),
-            )
-          else
-            const Spacer(),
-
-          // Right: Action Buttons (HUD Flip & Orientation when Landscape, Trip History & Settings)
-          if (widget.isLandscape && widget.onToggleHud != null) ...[
-            HudQuickActions(
-              isHudMirrored: widget.isHudMirrored,
-              onToggleHud: widget.onToggleHud,
-              isLandscape: widget.isLandscape,
-              onToggleOrientation: widget.onToggleOrientation,
-              theme: widget.theme,
-              buttonWidth: 44,
-              buttonHeight: 44,
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (widget.onOpenFullscreen != null) ...[
+        void addButton({
+          required IconData icon,
+          required String tooltip,
+          required VoidCallback onTap,
+          bool isActive = false,
+        }) {
+          if (actionButtons.isNotEmpty) {
+            actionButtons.add(SizedBox(width: gap));
+          }
+          actionButtons.add(
             _buildToolbarButton(
-              icon: Icons.fullscreen_rounded,
-              tooltip: 'Fullscreen HUD',
-              onTap: widget.onOpenFullscreen!,
+              icon: icon,
+              tooltip: tooltip,
+              onTap: onTap,
+              size: btnSize,
+              iconSize: iconSize,
+              isActive: isActive,
             ),
-            const SizedBox(width: 8),
-          ],
-          _buildToolbarButton(
-            icon: Icons.history_rounded,
-            tooltip: 'Trip History',
-            onTap: widget.onOpenTripHistory,
+          );
+        }
+
+        if (widget.onOpenCompass != null) {
+          addButton(
+            icon: Icons.explore_outlined,
+            tooltip: 'Compass',
+            onTap: widget.onOpenCompass!,
+          );
+        }
+        if (widget.onToggleHud != null) {
+          addButton(
+            icon: Icons.flip_rounded,
+            tooltip: 'Flip HUD',
+            onTap: widget.onToggleHud!,
+            isActive: widget.isHudMirrored,
+          );
+        }
+        if (widget.onToggleOrientation != null) {
+          addButton(
+            icon: widget.isLandscape
+                ? Icons.stay_current_portrait_rounded
+                : Icons.stay_current_landscape_rounded,
+            tooltip: widget.isLandscape ? 'Portrait Mode' : 'Landscape Mode',
+            onTap: widget.onToggleOrientation!,
+          );
+        }
+        if (widget.onOpenFullscreen != null) {
+          addButton(
+            icon: Icons.fullscreen_rounded,
+            tooltip: 'Fullscreen HUD',
+            onTap: widget.onOpenFullscreen!,
+          );
+        }
+        addButton(
+          icon: Icons.history_rounded,
+          tooltip: 'Trip History',
+          onTap: widget.onOpenTripHistory,
+        );
+        if (widget.onSelectSkin != null) {
+          addButton(
+            icon: Icons.speed_rounded,
+            tooltip: 'Speedometer Skin',
+            onTap: widget.onSelectSkin!,
+          );
+        }
+        addButton(
+          icon: Icons.settings,
+          tooltip: 'Settings',
+          onTap: widget.onOpenSettings,
+        );
+
+        return Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 6,
           ),
-          const SizedBox(width: 8),
-          if (widget.onSelectSkin != null) ...[
-            _buildToolbarButton(
-              icon: Icons.speed_rounded,
-              tooltip: 'Speedometer Skin',
-              onTap: widget.onSelectSkin!,
+          decoration: BoxDecoration(
+            color: widget.theme.backgroundColor,
+            border: Border(
+              bottom: BorderSide(
+                color: widget.theme.smoothCardBorderColor,
+                width: 0.8,
+              ),
             ),
-            const SizedBox(width: 8),
-          ],
-          _buildToolbarButton(
-            icon: Icons.settings,
-            tooltip: 'Settings',
-            onTap: widget.onOpenSettings,
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              // Left: Compact GPS Status Pill
+              _buildGpsPill(
+                height: btnSize,
+                showLabel: !isNarrow,
+              ),
+              SizedBox(width: gap + 2),
+
+              // Right: All HUD & Navigation Icons (overflow-safe on narrow devices)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actionButtons,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildGpsPill() {
+  Widget _buildGpsPill({required double height, required bool showLabel}) {
     final locked = widget.isGpsLocked;
-    final pillColor = locked ? AppColors.gpsLocked : AppColors.gpsSearching;
+    final isTracking = widget.isRecordingTrip;
+    final pillColor = locked
+        ? AppColors.gpsLocked
+        : (isTracking ? AppColors.gpsSearching : widget.theme.subtitleColor);
     final accuracy = widget.gpsAccuracyMeters;
 
-    // Calculate 1 to 4 active signal bars based on satellite accuracy
     final int activeBars;
     if (!locked) {
-      activeBars = 1;
+      activeBars = isTracking ? 1 : 0;
     } else if (accuracy <= 6) {
       activeBars = 4;
     } else if (accuracy <= 14) {
@@ -168,40 +225,40 @@ class _TopStatusBarState extends State<TopStatusBar>
 
     final tooltipMsg = locked
         ? 'GPS Connected: ±${accuracy.toStringAsFixed(0)}m accuracy'
-        : 'Acquiring GPS Signal...';
+        : (isTracking
+            ? 'Acquiring GPS Signal...'
+            : 'GPS Idle — Tap Start to track');
 
     return Tooltip(
       message: tooltipMsg,
       child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
         decoration: BoxDecoration(
           color: widget.theme.cardBackgroundColor,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: widget.theme.cardBorderColor,
-            width: 1.2,
-          ),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+          border: Border.fromBorderSide(widget.theme.cardBorderSide),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Network/Satellite signal bars
             _buildSignalBars(
               activeBars: activeBars,
               color: pillColor,
-              isSearching: !locked,
+              isSearching: isTracking && !locked,
             ),
-            const SizedBox(width: 8),
-            Text(
-              'GPS',
-              style: widget.theme.getTelemetryTextStyle(
-                fontSize: 12,
-                color: locked ? widget.theme.textColor : pillColor,
-                fontWeight: FontWeight.w700,
+            if (showLabel) ...[
+              const SizedBox(width: 6),
+              Text(
+                'GPS',
+                style: widget.theme.getTelemetryTextStyle(
+                  fontSize: 11,
+                  color: locked ? widget.theme.textColor : pillColor,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -213,9 +270,8 @@ class _TopStatusBarState extends State<TopStatusBar>
     required Color color,
     required bool isSearching,
   }) {
-    // 4 stepped bars with heights: 4, 7, 10, 13
-    const barHeights = [4.0, 7.0, 10.0, 13.0];
-    const barWidth = 3.0;
+    const barHeights = [4.0, 6.5, 9.0, 11.5];
+    const barWidth = 2.5;
 
     return AnimatedBuilder(
       animation: _pulseAnimation,
@@ -223,7 +279,7 @@ class _TopStatusBarState extends State<TopStatusBar>
         final searchingAlpha = 0.3 + (_pulseAnimation.value * 0.7);
 
         return SizedBox(
-          height: 14,
+          height: 12,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -231,97 +287,18 @@ class _TopStatusBarState extends State<TopStatusBar>
               final isActive = index < activeBars;
               final barColor = isSearching
                   ? color.withValues(alpha: searchingAlpha)
-                  : (isActive ? color : color.withValues(alpha: 0.18));
+                  : (isActive ? color : color.withValues(alpha: 0.20));
 
               return Container(
-                margin: EdgeInsets.only(right: index < 3 ? 2.5 : 0),
+                margin: EdgeInsets.only(right: index < 3 ? 2.0 : 0),
                 width: barWidth,
                 height: barHeights[index],
                 decoration: BoxDecoration(
                   color: barColor,
                   borderRadius: BorderRadius.circular(1),
-                  boxShadow: (isActive && !isSearching)
-                      ? [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.4),
-                            blurRadius: 3,
-                          ),
-                        ]
-                      : null,
                 ),
               );
             }),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildRecordingIndicator() {
-    final String distStr;
-    if (widget.theme.distanceUnit == 'm') {
-      distStr = '${(widget.recordedTripDistanceKm * 1000).toStringAsFixed(0)} m';
-    } else {
-      distStr = widget.theme.isMetric
-          ? '${widget.recordedTripDistanceKm.toStringAsFixed(1)} km'
-          : '${UnitConverter.kmToMiles(widget.recordedTripDistanceKm).toStringAsFixed(1)} mi';
-    }
-    final timeStr = UnitConverter.formatMovingTime(widget.recordedTripSeconds);
-    final isPaused = widget.isTripPaused;
-    final color = isPaused ? const Color(0xFFFFB340) : Colors.redAccent;
-    final statusText = isPaused ? 'PAUSED' : 'REC';
-
-    return AnimatedBuilder(
-      animation: _pulseAnimation,
-      builder: (context, child) {
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: color.withValues(
-                alpha: 0.4 + (_pulseAnimation.value * 0.4),
-              ),
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(
-                        alpha: 0.5 + (_pulseAnimation.value * 0.5),
-                      ),
-                      blurRadius: 6,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  '$statusText  $timeStr • $distStr',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: widget.theme.getTelemetryTextStyle(
-                    fontSize: 11,
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
           ),
         );
       },
@@ -332,7 +309,16 @@ class _TopStatusBarState extends State<TopStatusBar>
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    required double size,
+    required double iconSize,
+    bool isActive = false,
   }) {
+    final activeBg = widget.theme.speedNormal;
+    final activeFg =
+        ThemeData.estimateBrightnessForColor(activeBg) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -340,25 +326,26 @@ class _TopStatusBarState extends State<TopStatusBar>
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         child: Container(
-          width: 44,
-          height: 44,
+          width: size,
+          height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: widget.theme.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: widget.theme.cardBorderColor,
-              width: 1.2,
-            ),
+            color: isActive ? activeBg : widget.theme.cardBackgroundColor,
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: isActive
+                ? Border.all(color: activeBg, width: 0.8)
+                : Border.fromBorderSide(widget.theme.cardBorderSide),
           ),
           child: Tooltip(
             message: tooltip,
             child: Icon(
               icon,
-              size: 21,
-              color: widget.theme.textColor.withValues(alpha: 0.95),
+              size: iconSize,
+              color: isActive
+                  ? activeFg
+                  : widget.theme.textColor.withValues(alpha: 0.92),
             ),
           ),
         ),

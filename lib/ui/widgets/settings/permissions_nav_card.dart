@@ -22,8 +22,8 @@ class PermissionsNavCard extends ConsumerWidget {
           color: theme.cardBackgroundColor,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: theme.cardBorderColor),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            side: theme.cardBorderSide,
           ),
           child: ListTile(
             leading: Container(

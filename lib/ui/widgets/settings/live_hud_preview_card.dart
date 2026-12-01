@@ -20,8 +20,8 @@ class LiveHudPreviewCard extends ConsumerWidget {
           height: 160,
           decoration: BoxDecoration(
             color: theme.backgroundColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.cardBorderColor, width: 2),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: Border.fromBorderSide(theme.cardBorderSide),
           ),
           child: Center(
             child: SpeedDisplay(

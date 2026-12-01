@@ -4,15 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../widgets/action_bar.dart';
 import '../widgets/speed_display.dart';
 
 /// Fullscreen minimal HUD dashboard.
-/// Stripped of the top status bar, showing only the dominant speed numeral,
-/// minimal counts of distance and minutes, and an action to quit fullscreen.
+/// Shows the dominant speed display, minimal distance and minutes cards,
+/// floating HUD flip & exit controls, and a bottom trip control overlay
+/// (Start when idle; Pause / Stop / Reset when recording).
 class FullscreenDashboardScreen extends ConsumerStatefulWidget {
   const FullscreenDashboardScreen({super.key});
 
@@ -26,7 +29,6 @@ class _FullscreenDashboardScreenState
   @override
   void initState() {
     super.initState();
-    // Ensure sticky immersive mode is enabled
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     WakelockPlus.enable();
   }
@@ -34,7 +36,6 @@ class _FullscreenDashboardScreenState
   @override
   void dispose() {
     WakelockPlus.disable();
-    // Keep immersive mode for dashboard when popping back
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     super.dispose();
   }
@@ -42,6 +43,86 @@ class _FullscreenDashboardScreenState
   void _quitFullscreen() {
     HapticFeedback.selectionClick();
     context.pop();
+  }
+
+  Future<void> _handleToggleRecording() async {
+    final telemetry = ref.read(telemetryProvider);
+    final notifier = ref.read(telemetryProvider.notifier);
+
+    if (telemetry.isRecordingTrip) {
+      await notifier.stopTripRecording();
+    } else {
+      await notifier.startTripRecording();
+    }
+  }
+
+  void _confirmResetTrip() {
+    final theme = ref.read(hudThemeProvider);
+    HapticFeedback.selectionClick();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor:
+            theme.isDarkMode ? const Color(0xFF161616) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+          side: theme.cardBorderSide,
+        ),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.criticalRed,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Discard Ride?',
+              style: TextStyle(
+                color: theme.textColor,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'This will cancel the active recording and reset all trip counters to 0.',
+          style: TextStyle(
+            color: theme.subtitleColor,
+            fontSize: 13.5,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Keep Riding',
+              style: TextStyle(color: theme.subtitleColor),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.criticalRed,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              ),
+            ),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              HapticFeedback.heavyImpact();
+              ref.read(telemetryProvider.notifier).resetTrip();
+            },
+            child: const Text(
+              'Discard & Reset',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -54,7 +135,6 @@ class _FullscreenDashboardScreenState
         ? telemetry.displaySpeedKmh
         : telemetry.displaySpeedMph;
 
-    // Minimal distance string
     final String tripDist;
     final String tripDistUnit;
     if (theme.distanceUnit == 'm') {
@@ -67,10 +147,19 @@ class _FullscreenDashboardScreenState
       tripDistUnit = isMetric ? 'KM' : 'MI';
     }
 
-    // Minimal moving minutes & time string
     final int minutes = telemetry.movingTimeSeconds ~/ 60;
     final String timeFormatted = UnitConverter.formatMovingTime(
       telemetry.movingTimeSeconds,
+    );
+
+    final actionBarOverlay = ActionBar(
+      isRecordingTrip: telemetry.isRecordingTrip,
+      onToggleRecording: _handleToggleRecording,
+      isTripPaused: telemetry.isTripPaused,
+      onTogglePause: () =>
+          ref.read(telemetryProvider.notifier).togglePauseTripRecording(),
+      onResetTrip: _confirmResetTrip,
+      theme: theme,
     );
 
     return Scaffold(
@@ -91,7 +180,6 @@ class _FullscreenDashboardScreenState
                   if (isLandscape) {
                     return Row(
                       children: [
-                        // Left 65%: Large Speed
                         Expanded(
                           flex: 13,
                           child: Center(
@@ -103,15 +191,10 @@ class _FullscreenDashboardScreenState
                             ),
                           ),
                         ),
-
-                        // Right 35%: Minimal Distance & Minutes Counts
                         Expanded(
                           flex: 7,
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 24,
-                            ),
+                            padding: const EdgeInsets.fromLTRB(12, 56, 16, 12),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -122,7 +205,7 @@ class _FullscreenDashboardScreenState
                                   icon: Icons.straighten_rounded,
                                   theme: theme,
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 12),
                                 _buildMinimalCard(
                                   label: 'MINUTES',
                                   value: '$minutes',
@@ -130,6 +213,8 @@ class _FullscreenDashboardScreenState
                                   icon: Icons.timer_outlined,
                                   theme: theme,
                                 ),
+                                const SizedBox(height: 12),
+                                actionBarOverlay,
                               ],
                             ),
                           ),
@@ -138,10 +223,9 @@ class _FullscreenDashboardScreenState
                     );
                   }
 
-                  // Portrait Layout
+                  // Portrait Layout with Start / Pause / Reset Overlay at Bottom
                   return Column(
                     children: [
-                      // Upper 70%: Large Dominant Speed Numeral
                       Expanded(
                         flex: 7,
                         child: Center(
@@ -153,10 +237,8 @@ class _FullscreenDashboardScreenState
                           ),
                         ),
                       ),
-
-                      // Lower 30%: Minimal Distance & Minutes Row
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         child: Row(
                           children: [
                             Expanded(
@@ -168,7 +250,7 @@ class _FullscreenDashboardScreenState
                                 theme: theme,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _buildMinimalCard(
                                 label: 'MINUTES',
@@ -181,6 +263,8 @@ class _FullscreenDashboardScreenState
                           ],
                         ),
                       ),
+                      actionBarOverlay,
+                      const SizedBox(height: 8),
                     ],
                   );
                 },
@@ -188,12 +272,11 @@ class _FullscreenDashboardScreenState
 
               // Top-Right Floating Controls (Flip HUD & Quit Fullscreen)
               Positioned(
-                top: 12,
+                top: 10,
                 right: 12,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // HUD Flip Toggle
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -203,24 +286,22 @@ class _FullscreenDashboardScreenState
                               .read(telemetryProvider.notifier)
                               .toggleHudMirror();
                         },
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                         child: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: telemetry.isHudMirrored
                                 ? theme.speedNormal.withValues(alpha: 0.9)
                                 : theme.cardBackgroundColor.withValues(
-                                    alpha: 0.7,
+                                    alpha: 0.85,
                                   ),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.cardBorderColor,
-                              width: 1,
-                            ),
+                            borderRadius:
+                                BorderRadius.circular(HudTheme.cardRadius),
+                            border: Border.fromBorderSide(theme.cardBorderSide),
                           ),
                           child: Icon(
                             Icons.flip_rounded,
-                            size: 20,
+                            size: 19,
                             color: telemetry.isHudMirrored
                                 ? Colors.black
                                 : theme.subtitleColor,
@@ -229,41 +310,37 @@ class _FullscreenDashboardScreenState
                       ),
                     ),
                     const SizedBox(width: 8),
-
-                    // Quit Fullscreen Button
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: _quitFullscreen,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 11,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
                             color: theme.cardBackgroundColor.withValues(
-                              alpha: 0.8,
+                              alpha: 0.88,
                             ),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: theme.cardBorderColor,
-                              width: 1,
-                            ),
+                            borderRadius:
+                                BorderRadius.circular(HudTheme.cardRadius),
+                            border: Border.fromBorderSide(theme.cardBorderSide),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.fullscreen_exit_rounded,
-                                size: 20,
+                                size: 19,
                                 color: theme.speedNormal,
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               Text(
                                 'EXIT',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   color: theme.textColor,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 1.0,
@@ -292,11 +369,11 @@ class _FullscreenDashboardScreenState
     required HudTheme theme,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.cardBackgroundColor, width: 1.2),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,12 +389,12 @@ class _FullscreenDashboardScreenState
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                   color: theme.subtitleColor,
-                  letterSpacing: 1.2,
+                  letterSpacing: 1.1,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -325,7 +402,7 @@ class _FullscreenDashboardScreenState
               Text(
                 value,
                 style: theme.getTelemetryTextStyle(
-                  fontSize: 26,
+                  fontSize: 24,
                   color: theme.textColor,
                   fontWeight: FontWeight.bold,
                 ),
@@ -337,10 +414,10 @@ class _FullscreenDashboardScreenState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: theme.subtitleColor,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ),

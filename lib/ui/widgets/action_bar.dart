@@ -45,36 +45,44 @@ class ActionBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
         color: theme.backgroundColor,
-        border: Border(
-          top: BorderSide(color: theme.backgroundColor, width: 1.2),
-        ),
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
           height: 48,
-          child: Row(
-            children: [
-              // 1. Pause / Resume Button (Icon only)
-              SizedBox(width: 52, height: 48, child: _buildPauseResumeButton()),
-              const SizedBox(width: 14),
+          child: isRecordingTrip
+              ? Row(
+                  children: [
+                    // 1. Pause / Resume Button (shown only while trip is active)
+                    SizedBox(
+                      width: 52,
+                      height: 48,
+                      child: _buildPauseResumeButton(),
+                    ),
+                    const SizedBox(width: 12),
 
-              // 2. Start / Stop Button ('Start' / 'Stop' - Solid in Middle)
-              Expanded(child: _buildStartStopButton()),
-              const SizedBox(width: 14),
+                    // 2. Stop Button
+                    Expanded(child: _buildStartStopButton()),
+                    const SizedBox(width: 12),
 
-              // 3. Reset Button (Short-tap confirmation)
-              SizedBox(
-                width: 52,
-                height: 48,
-                child: _ResetButton(
-                  onReset: onResetTrip,
-                  theme: theme,
-                  isRecordingTrip: isRecordingTrip,
+                    // 3. Reset / Discard Button (shown only while trip is active)
+                    SizedBox(
+                      width: 52,
+                      height: 48,
+                      child: _ResetButton(
+                        onReset: onResetTrip,
+                        theme: theme,
+                        isRecordingTrip: isRecordingTrip,
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    // Only Start Button is displayed before a trip begins
+                    Expanded(child: _buildStartStopButton()),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -96,11 +104,11 @@ class ActionBar extends StatelessWidget {
           HapticFeedback.mediumImpact();
           onToggleRecording();
         },
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
         child: Ink(
           decoration: BoxDecoration(
             color: solidBg,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
             boxShadow: [
               BoxShadow(
                 color: solidBg.withValues(alpha: 0.35),
@@ -184,12 +192,15 @@ class ActionBar extends StatelessWidget {
                   onTogglePause?.call();
                 }
               : null,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
           child: Ink(
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: border, width: canPause ? 1.5 : 1.0),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              border: Border.all(
+                color: border.withValues(alpha: 0.55),
+                width: 0.9,
+              ),
             ),
             child: Center(child: Icon(icon, size: 22, color: fg)),
           ),
@@ -232,13 +243,16 @@ class _ResetButton extends StatelessWidget {
             HapticFeedback.mediumImpact();
             onReset();
           },
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
           child: Ink(
             height: 48,
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: border, width: 1.0),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              border: Border.all(
+                color: border.withValues(alpha: 0.45),
+                width: 0.8,
+              ),
             ),
             child: Center(
               child: Icon(Icons.refresh_rounded, size: 22, color: fg),

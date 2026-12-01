@@ -13,43 +13,53 @@ void main() {
 
   group('Trip Recording & Toolbar Tests', () {
     testWidgets(
-        'TopStatusBar shows active recording badge when isRecordingTrip is true',
+        'TopStatusBar omits REC counter pill and renders all icons cleanly on narrow width',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: TopStatusBar(
-              isGpsLocked: true,
-              gpsAccuracyMeters: 2.0,
-              theme: testTheme,
-              onOpenSettings: () {},
-              onOpenTripHistory: () {},
-              isRecordingTrip: true,
-              recordedTripSeconds: 125, // 00:02:05
-              recordedTripDistanceKm: 1.4,
+            body: SizedBox(
+              width: 360,
+              child: TopStatusBar(
+                isGpsLocked: true,
+                gpsAccuracyMeters: 2.0,
+                theme: testTheme,
+                onOpenSettings: () {},
+                onOpenTripHistory: () {},
+                onOpenFullscreen: () {},
+                onOpenCompass: () {},
+                onToggleHud: () {},
+                onToggleOrientation: () {},
+                onSelectSkin: () {},
+                isRecordingTrip: true,
+                recordedTripSeconds: 125,
+                recordedTripDistanceKm: 1.4,
+              ),
             ),
           ),
         ),
       );
 
-      // Verify GPS lock pill is rendered
-      expect(find.text('GPS'), findsOneWidget);
+      // Verify REC counter pill is NOT rendered in the top bar
+      expect(find.textContaining('REC'), findsNothing);
+      expect(find.textContaining('00:02:05'), findsNothing);
 
-      // Verify REC pill is rendered with formatted time and distance
-      expect(find.textContaining('REC'), findsOneWidget);
-      expect(find.textContaining('00:02:05'), findsOneWidget);
-      expect(find.textContaining('1.4 km'), findsOneWidget);
-
-      // Verify battery and clock are NOT present
-      expect(find.byIcon(Icons.battery_charging_full_rounded), findsNothing);
-      expect(find.byIcon(Icons.battery_alert_rounded), findsNothing);
+      // Verify all 7 top bar icons are present without overflow
+      expect(find.byIcon(Icons.explore_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.flip_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.stay_current_landscape_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.speed_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.settings), findsOneWidget);
     });
 
-    testWidgets('ActionBar toggles between Start Trip and Stop Trip states',
+    testWidgets(
+        'ActionBar hides Pause and Reset before Start and shows them when recording',
         (tester) async {
       bool recordToggled = false;
 
-      // When NOT recording
+      // When NOT recording: only Start button is visible
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -69,11 +79,13 @@ void main() {
 
       expect(find.text('Start'), findsOneWidget);
       expect(find.text('Stop'), findsNothing);
+      expect(find.byIcon(Icons.pause_rounded), findsNothing);
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
       await tester.tap(find.text('Start'));
       expect(recordToggled, isTrue);
 
-      // When recording IS active
+      // When recording IS active: Pause, Stop, and Reset are all visible
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -93,6 +105,8 @@ void main() {
 
       expect(find.text('Stop'), findsOneWidget);
       expect(find.text('Start'), findsNothing);
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
     });
 
     testWidgets('ActionBar toggles between Pause and Resume states',

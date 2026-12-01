@@ -24,8 +24,8 @@ class MetricCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.cardBackgroundColor, width: 1.2),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

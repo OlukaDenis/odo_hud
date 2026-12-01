@@ -311,8 +311,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,8 +406,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         children: [
@@ -541,8 +541,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,8 +651,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.cardBorderColor),
+        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+        border: Border.fromBorderSide(theme.cardBorderSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

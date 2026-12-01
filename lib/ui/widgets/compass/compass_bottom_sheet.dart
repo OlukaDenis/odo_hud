@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/hud_theme.dart';
 import '../../../core/utils/unit_converter.dart';
 import '../../../providers/telemetry_provider.dart';
 import '../../../providers/theme_provider.dart';
@@ -221,8 +222,8 @@ class CompassBottomSheet extends ConsumerWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: theme.cardBackgroundColor,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: theme.cardBorderColor),
+                        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                        border: Border.fromBorderSide(theme.cardBorderSide),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,8 +276,8 @@ class CompassBottomSheet extends ConsumerWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: theme.cardBackgroundColor,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: theme.cardBorderColor),
+                        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                        border: Border.fromBorderSide(theme.cardBorderSide),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,9 +338,9 @@ class CompassBottomSheet extends ConsumerWidget {
               // Coordinates Banner with Copy Action
               Material(
                 color: theme.cardBackgroundColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                   onTap: () => _copyCoordinates(
                     context,
                     telemetry.latitude,
@@ -351,8 +352,8 @@ class CompassBottomSheet extends ConsumerWidget {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: theme.cardBorderColor),
+                      borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                      border: Border.fromBorderSide(theme.cardBorderSide),
                     ),
                     child: Row(
                       children: [
