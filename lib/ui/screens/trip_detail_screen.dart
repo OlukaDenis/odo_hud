@@ -11,6 +11,7 @@ import '../../data/database/isar_service.dart';
 import '../../data/models/trip_record.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/geocoding_service.dart';
+import '../../services/sync/sync_orchestrator.dart';
 import '../widgets/trip_route_map_card.dart';
 import '../widgets/trip_speed_chart_card.dart';
 import 'trip_share_screen.dart';
@@ -131,6 +132,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               if (newTitle.isNotEmpty) {
                 _trip.title = newTitle;
                 await IsarService.instance.saveTrip(_trip);
+                SyncOrchestrator.instance.broadcastTripUpsert(_trip);
                 if (mounted) setState(() {});
               }
               if (ctx.mounted) Navigator.of(ctx).pop();
@@ -183,7 +185,11 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
+              final deletedUuid = _trip.syncUuid;
               await IsarService.instance.deleteTrip(_trip.id);
+              if (deletedUuid != null && deletedUuid.isNotEmpty) {
+                SyncOrchestrator.instance.broadcastTripDeleted(deletedUuid);
+              }
               HapticFeedback.heavyImpact();
               if (mounted) Navigator.of(context).pop();
             },

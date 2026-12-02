@@ -59,6 +59,8 @@
 	<string>OdoHUD requires your location to calculate real-time speed, trip distance, and heading.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>OdoHUD tracks continuous trip mileage and odometer stats even when the screen is locked or the app is in the background.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>OdoHUD uses the camera to scan QR codes when linking your phone to the OdoHUD Web Portal.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
