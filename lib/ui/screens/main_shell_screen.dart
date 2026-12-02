@@ -110,7 +110,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
               Expanded(
                 child: _buildNavItem(
                   theme: theme,
-                  icon: Icons.tune_rounded,
+                  icon: Icons.settings_rounded,
                   label: 'Settings',
                   isSelected: activeTab == 2,
                   onTap: () => _selectTab(2),

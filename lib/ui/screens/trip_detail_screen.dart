@@ -260,7 +260,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           IconButton(
             tooltip: 'Share trip',
             icon: Icon(
-              Icons.ios_share_rounded,
+              Icons.share_rounded,
               color: theme.subtitleColor,
               size: 20,
             ),
@@ -305,14 +305,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 3. Interactive Speed-over-Time Line Graph
-          TripSpeedChartCard(
-            trip: _trip,
-            theme: theme,
-            isMetric: isMetric,
-          ),
-          const SizedBox(height: 12),
-
           // 4. Editorial 2×2 KPI Grid (matching Trip Summary)
           _buildKpiGrid(
             dist: dist,
@@ -331,6 +323,14 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             pauseSec: pauseSec,
             totalElapsed: totalElapsed,
             theme: theme,
+          ),
+          const SizedBox(height: 12),
+
+                    // 3. Interactive Speed-over-Time Line Graph
+          TripSpeedChartCard(
+            trip: _trip,
+            theme: theme,
+            isMetric: isMetric,
           ),
           const SizedBox(height: 12),
 
