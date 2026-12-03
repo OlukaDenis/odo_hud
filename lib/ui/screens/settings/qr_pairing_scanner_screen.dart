@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/hud_theme.dart';
@@ -20,13 +22,103 @@ class QrPairingScannerScreen extends ConsumerStatefulWidget {
 }
 
 class _QrPairingScannerScreenState
-    extends ConsumerState<QrPairingScannerScreen> {
-  final MobileScannerController _scannerController = MobileScannerController();
+    extends ConsumerState<QrPairingScannerScreen>
+    with WidgetsBindingObserver {
+  final MobileScannerController _scannerController = MobileScannerController(
+    autoStart: false,
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _handlingScan = false;
+  bool _checkingPermission = true;
+  bool _hasCameraPermission = false;
+  bool _permissionPermanentlyDenied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_ensurePermissionAndStart());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_hasCameraPermission) {
+      unawaited(_recheckPermissionOnResume());
+    }
+  }
+
+  Future<void> _recheckPermissionOnResume() async {
+    final status = await Permission.camera.status;
+    if (!mounted) return;
+    if (status.isGranted) {
+      setState(() {
+        _hasCameraPermission = true;
+        _permissionPermanentlyDenied = false;
+        _checkingPermission = false;
+      });
+      await _startScanner();
+    }
+  }
+
+  Future<void> _ensurePermissionAndStart() async {
+    try {
+      var status = await Permission.camera.status;
+      if (!status.isGranted) {
+        status = await Permission.camera.request();
+      }
+      if (!mounted) return;
+
+      if (status.isGranted) {
+        setState(() {
+          _hasCameraPermission = true;
+          _permissionPermanentlyDenied = false;
+          _checkingPermission = false;
+        });
+        await _startScanner();
+      } else {
+        setState(() {
+          _hasCameraPermission = false;
+          _permissionPermanentlyDenied = status.isPermanentlyDenied;
+          _checkingPermission = false;
+        });
+      }
+    } catch (_) {
+      // Fallback on platforms where permission_handler is unsupported
+      if (!mounted) return;
+      setState(() {
+        _hasCameraPermission = true;
+        _permissionPermanentlyDenied = false;
+        _checkingPermission = false;
+      });
+      await _startScanner();
+    }
+  }
+
+  Future<void> _startScanner() async {
+    if (!mounted) return;
+    try {
+      await _scannerController.start();
+    } on MobileScannerException catch (e) {
+      if (e.errorCode == MobileScannerErrorCode.controllerAlreadyInitialized) {
+        try {
+          await _scannerController.stop();
+          if (mounted) await _scannerController.start();
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _retryScanner() async {
+    try {
+      await _scannerController.stop();
+    } catch (_) {}
+    await _ensurePermissionAndStart();
+  }
 
   @override
   void dispose() {
-    _scannerController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_scannerController.dispose());
     super.dispose();
   }
 
@@ -53,7 +145,7 @@ class _QrPairingScannerScreenState
 
     if (approved != true) {
       setState(() => _handlingScan = false);
-      await _scannerController.start();
+      await _startScanner();
       return;
     }
 
@@ -79,7 +171,7 @@ class _QrPairingScannerScreenState
         ),
       );
       setState(() => _handlingScan = false);
-      await _scannerController.start();
+      await _startScanner();
     }
   }
 
@@ -150,6 +242,178 @@ class _QrPairingScannerScreenState
     );
   }
 
+  Widget _buildPermissionDeniedView(HudTheme theme) {
+    final primaryColor = theme.primaryColor;
+    final onPrimaryColor =
+        ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: const Color(0xFF16181E),
+            borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.videocam_off_rounded, color: primaryColor, size: 42),
+              const SizedBox(height: 14),
+              const Text(
+                'Camera Permission Required',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _permissionPermanentlyDenied
+                    ? 'Camera access is disabled in system settings. Enable Camera permission for OdoHUD to scan the pairing QR code.'
+                    : 'Allow camera access so OdoHUD can scan the QR code on your other device.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: onPrimaryColor,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  onPressed: () async {
+                    if (_permissionPermanentlyDenied) {
+                      await openAppSettings();
+                    } else {
+                      await _ensurePermissionAndStart();
+                    }
+                  },
+                  child: Text(
+                    _permissionPermanentlyDenied
+                        ? 'Open App Settings'
+                        : 'Grant Camera Permission',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScannerErrorView(
+    HudTheme theme,
+    MobileScannerException error,
+  ) {
+    if (error.errorCode == MobileScannerErrorCode.permissionDenied) {
+      return _buildPermissionDeniedView(theme);
+    }
+
+    final primaryColor = theme.primaryColor;
+    final onPrimaryColor =
+        ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
+
+    final detailParts = <String>[
+      error.errorCode.name,
+      if (error.errorDetails?.code case final String code when code.isNotEmpty)
+        code,
+      if (error.errorDetails?.message case final String msg when msg.isNotEmpty)
+        msg,
+    ];
+
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16181E),
+              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.criticalRed,
+                  size: 42,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Unable to Start Camera',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  error.errorCode.message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                if (detailParts.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    detailParts.join(' • '),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white38,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: onPrimaryColor,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: _retryScanner,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text(
+                      'Retry Camera',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(hudThemeProvider);
@@ -168,41 +432,47 @@ class _QrPairingScannerScreenState
           style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
         ),
       ),
-      body: Stack(
-        children: [
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: _onDetect,
-          ),
-          Center(
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: theme.primaryColor, width: 3),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 40,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-              ),
-              child: const Text(
-                'Point your camera at the QR code on your other device to establish an end-to-end encrypted link.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ),
-          ),
-        ],
-      ),
+      body: _checkingPermission
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : !_hasCameraPermission
+              ? _buildPermissionDeniedView(theme)
+              : Stack(
+                  children: [
+                    MobileScanner(
+                      controller: _scannerController,
+                      onDetect: _onDetect,
+                      errorBuilder: (context, error, child) =>
+                          _buildScannerErrorView(theme, error),
+                    ),
+                    Center(
+                      child: Container(
+                        width: 240,
+                        height: 240,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: theme.primaryColor, width: 3),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 24,
+                      right: 24,
+                      bottom: 40,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                        ),
+                        child: const Text(
+                          'Point your camera at the QR code on your other device to establish an end-to-end encrypted link.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
     );
   }
 }
