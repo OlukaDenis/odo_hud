@@ -118,14 +118,14 @@ class SettingsScreen extends ConsumerWidget {
           const DataBackupCard(),
           const SizedBox(height: 18),
 
-          SettingsSectionLabel(text: 'Companion Web Portal', theme: theme),
+          SettingsSectionLabel(text: 'Sync & Devices', theme: theme),
           SettingsGroupCard(
             theme: theme,
             children: [
               SettingsRow(
                 theme: theme,
                 icon: Icons.devices_rounded,
-                title: 'Linked Web Portals',
+                title: 'Linked Devices',
                 valueText: '${ref.watch(syncProvider).companions.length} linked',
                 onTap: () {
                   try {

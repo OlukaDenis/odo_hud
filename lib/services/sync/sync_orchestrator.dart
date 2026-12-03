@@ -209,6 +209,7 @@ class SyncOrchestrator {
         _setConnectionState(SyncConnectionState.connected);
         _startPingTimer();
         unawaited(syncCompanionsWithServer());
+        unawaited(sendOdometerAndSettings());
         break;
 
       case 'COMPANION_UNLINKED':
@@ -442,6 +443,9 @@ class SyncOrchestrator {
     });
   }
 
+  static String _colorIntToHex(int argb) =>
+      '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
   Future<void> sendOdometerAndSettings({
     String? targetCompanionId,
     RideModeState? rideModeState,
@@ -452,6 +456,9 @@ class SyncOrchestrator {
       'lifetimeOdometerMeters': telemetry.lifetimeOdometerMeters,
       'isMetric': theme.isMetric,
       'distanceUnit': theme.distanceUnit,
+      'speedColorNormal': _colorIntToHex(theme.speedColorNormal),
+      'speedColorWarning': _colorIntToHex(theme.speedColorWarning),
+      'speedColorCritical': _colorIntToHex(theme.speedColorCritical),
       if (rideModeState != null) ...{
         'carProfile': {
           'warningThresholdKmh': rideModeState.carProfile.warningThresholdKmh,

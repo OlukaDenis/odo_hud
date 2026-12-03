@@ -9,6 +9,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/hud_theme.dart';
 import '../../../providers/sync_provider.dart';
 import '../../../providers/theme_provider.dart';
+import '../../../services/sync/identity_key_store.dart';
 import '../../../services/sync/sync_orchestrator.dart';
 import '../../widgets/settings/settings_section_primitives.dart';
 import 'qr_pairing_scanner_screen.dart';
@@ -27,50 +28,118 @@ class LinkedDevicesScreen extends ConsumerWidget {
     }
   }
 
-  void _editGatewayUrl(BuildContext context, WidgetRef ref, HudTheme theme, String current) {
-    final controller = TextEditingController(text: current);
-    showDialog(
+  Future<void> _confirmRevokeDevice(
+    BuildContext context,
+    WidgetRef ref,
+    HudTheme theme,
+    LinkedCompanionRecord companion,
+  ) async {
+    HapticFeedback.mediumImpact();
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: theme.isDarkMode ? const Color(0xFF16181E) : Colors.white,
+        backgroundColor:
+            theme.isDarkMode ? const Color(0xFF16181E) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(HudTheme.cardRadius),
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Sync Gateway URL',
-          style: TextStyle(color: theme.textColor, fontSize: 16, fontWeight: FontWeight.bold),
+          'Log Out Device?',
+          style: TextStyle(
+            color: theme.textColor,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(color: theme.textColor, fontSize: 13.5),
-          decoration: InputDecoration(
-            hintText: 'http://192.168.1.10:8080',
-            hintStyle: TextStyle(color: theme.subtitleColor),
+        content: Text(
+          'Log out "${companion.deviceName}"? You will need to scan a QR code again to link this device.',
+          style: TextStyle(
+            color: theme.subtitleColor,
+            fontSize: 13.5,
+            height: 1.4,
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
+            onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel', style: TextStyle(color: theme.subtitleColor)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: theme.speedNormal,
-              foregroundColor: Colors.black,
+              backgroundColor: AppColors.criticalRed,
+              foregroundColor: Colors.white,
             ),
-            onPressed: () async {
-              final url = controller.text.trim();
-              if (url.isNotEmpty) {
-                await ref.read(syncProvider.notifier).updateGatewayUrl(url);
-              }
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('Save'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Log Out',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
     );
+    if (confirmed == true) {
+      await ref
+          .read(syncProvider.notifier)
+          .revokeCompanion(companion.companionDeviceId);
+    }
+  }
+
+  Future<void> _confirmRevokeAllDevices(
+    BuildContext context,
+    WidgetRef ref,
+    HudTheme theme,
+    int count,
+  ) async {
+    HapticFeedback.heavyImpact();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor:
+            theme.isDarkMode ? const Color(0xFF16181E) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+          side: theme.cardBorderSide,
+        ),
+        title: Text(
+          'Log Out All Devices?',
+          style: TextStyle(
+            color: theme.textColor,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          'Log out all $count linked devices? They will stop receiving encrypted trip updates until linked again.',
+          style: TextStyle(
+            color: theme.subtitleColor,
+            fontSize: 13.5,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancel', style: TextStyle(color: theme.subtitleColor)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.criticalRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Log Out All',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(syncProvider.notifier).revokeAllCompanions();
+    }
   }
 
   @override
@@ -79,6 +148,11 @@ class LinkedDevicesScreen extends ConsumerWidget {
     final syncState = ref.watch(syncProvider);
     final companions = syncState.companions;
     final canLinkMore = companions.length < AppConstants.maxLinkedCompanions;
+    final primaryColor = theme.primaryColor;
+    final onPrimaryColor =
+        ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
 
     final statusColor = switch (syncState.connectionState) {
       SyncConnectionState.connected => AppColors.gpsLocked,
@@ -87,9 +161,9 @@ class LinkedDevicesScreen extends ConsumerWidget {
     };
     final statusLabel = switch (syncState.connectionState) {
       SyncConnectionState.connected => 'Encrypted Sync Active',
-      SyncConnectionState.connecting => 'Connecting to Web Portal...',
+      SyncConnectionState.connecting => 'Connecting...',
       SyncConnectionState.disconnected =>
-        companions.isEmpty ? 'No Browsers Linked' : 'Standby / Offline',
+        companions.isEmpty ? 'No Devices Linked' : 'Standby / Offline',
     };
 
     return Scaffold(
@@ -103,7 +177,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'Linked Web Portals',
+          'Linked Devices',
           style: theme.getTelemetryTextStyle(
             fontSize: 18,
             color: theme.textColor,
@@ -112,150 +186,130 @@ class LinkedDevicesScreen extends ConsumerWidget {
         ),
       ),
       body: RefreshIndicator(
-        color: AppColors.electricGreen,
+        color: primaryColor,
         onRefresh: () => ref.read(syncProvider.notifier).refreshCompanions(),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-          // Hero Link Card
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-              border: Border.fromBorderSide(theme.cardBorderSide),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        color: theme.textColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Mirror your trips, live rides, and detailed analytics to OdoHUD Web with private end-to-end encryption. Linked browsers automatically sign out if OdoHUD is not opened for 14 days.',
-                  style: TextStyle(color: theme.subtitleColor, fontSize: 12.5, height: 1.45),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.electricGreen,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-                      ),
-                    ),
-                    onPressed: canLinkMore ? () => _openScanner(context) : null,
-                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                    label: Text(
-                      canLinkMore
-                          ? 'Link a Web Portal (${companions.length}/${AppConstants.maxLinkedCompanions})'
-                          : 'Max ${AppConstants.maxLinkedCompanions} Browsers Linked',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 22),
-          SettingsSectionLabel(
-            text: 'Active Browsers (${companions.length}/${AppConstants.maxLinkedCompanions})',
-            theme: theme,
-          ),
-
-          if (companions.isEmpty)
+            // Hero Link Card
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: theme.cardBackgroundColor,
                 borderRadius: BorderRadius.circular(HudTheme.cardRadius),
                 border: Border.fromBorderSide(theme.cardBorderSide),
               ),
-              child: Text(
-                'No companion browsers linked yet. Open the OdoHUD Web Portal on your computer and scan the QR code above.',
-                style: TextStyle(color: theme.subtitleColor, fontSize: 13),
-              ),
-            )
-          else ...[
-            SettingsGroupCard(
-              theme: theme,
-              children: companions.map((c) {
-                final linkedStr = DateFormat('MMM d, h:mm a')
-                    .format(DateTime.fromMillisecondsSinceEpoch(c.linkedAtMs));
-                return ListTile(
-                  leading: Icon(Icons.laptop_mac_rounded, color: theme.textColor),
-                  title: Text(
-                    c.deviceName,
-                    style: TextStyle(
-                      color: theme.textColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        statusLabel,
+                        style: TextStyle(
+                          color: theme.textColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Mirror your trips, live rides, and detailed analytics to your linked devices with private end-to-end encryption. Linked devices automatically sign out if OdoHUD is not opened for 14 days.',
+                    style: TextStyle(color: theme.subtitleColor, fontSize: 12.5, height: 1.45),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryColor,
+                        foregroundColor: onPrimaryColor,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                        ),
+                      ),
+                      onPressed: canLinkMore ? () => _openScanner(context) : null,
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                      label: Text(
+                        canLinkMore
+                            ? 'Link a Device (${companions.length}/${AppConstants.maxLinkedCompanions})'
+                            : 'Max ${AppConstants.maxLinkedCompanions} Devices Linked',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
-                  subtitle: Text(
-                    'Linked $linkedStr',
-                    style: TextStyle(color: theme.subtitleColor, fontSize: 12),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Revoke browser',
-                    icon: const Icon(Icons.logout_rounded, color: AppColors.criticalRed, size: 20),
-                    onPressed: () async {
-                      HapticFeedback.mediumImpact();
-                      await ref.read(syncProvider.notifier).revokeCompanion(c.companionDeviceId);
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () async {
-                HapticFeedback.heavyImpact();
-                await ref.read(syncProvider.notifier).revokeAllCompanions();
-              },
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.criticalRed, size: 18),
-              label: const Text(
-                'Log Out All Linked Browsers',
-                style: TextStyle(color: AppColors.criticalRed, fontWeight: FontWeight.w600),
+                ],
               ),
             ),
-          ],
 
-          const SizedBox(height: 22),
-          SettingsSectionLabel(text: 'Gateway Configuration', theme: theme),
-          SettingsGroupCard(
-            theme: theme,
-            children: [
-              SettingsRow(
+            const SizedBox(height: 22),
+            SettingsSectionLabel(
+              text: 'Active Devices (${companions.length}/${AppConstants.maxLinkedCompanions})',
+              theme: theme,
+            ),
+
+            if (companions.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: theme.cardBackgroundColor,
+                  borderRadius: BorderRadius.circular(HudTheme.cardRadius),
+                  border: Border.fromBorderSide(theme.cardBorderSide),
+                ),
+                child: Text(
+                  'No devices linked yet. Open OdoHUD on your other device and scan the QR code above.',
+                  style: TextStyle(color: theme.subtitleColor, fontSize: 13),
+                ),
+              )
+            else ...[
+              SettingsGroupCard(
                 theme: theme,
-                icon: Icons.dns_outlined,
-                title: 'Gateway Server',
-                valueText: syncState.gatewayUrl,
-                onTap: () => _editGatewayUrl(context, ref, theme, syncState.gatewayUrl),
+                children: companions.map((c) {
+                  final linkedStr = DateFormat('MMM d, h:mm a')
+                      .format(DateTime.fromMillisecondsSinceEpoch(c.linkedAtMs));
+                  return ListTile(
+                    leading: Icon(Icons.laptop_mac_rounded, color: theme.textColor),
+                    title: Text(
+                      c.deviceName,
+                      style: TextStyle(
+                        color: theme.textColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Linked $linkedStr',
+                      style: TextStyle(color: theme.subtitleColor, fontSize: 12),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Log out device',
+                      icon: const Icon(Icons.logout_rounded, color: AppColors.criticalRed, size: 20),
+                      onPressed: () => _confirmRevokeDevice(context, ref, theme, c),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () =>
+                    _confirmRevokeAllDevices(context, ref, theme, companions.length),
+                icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.criticalRed, size: 18),
+                label: const Text(
+                  'Log Out All Linked Devices',
+                  style: TextStyle(color: AppColors.criticalRed, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
-          ),
-        ],
+          ],
         ),
       ),
     );

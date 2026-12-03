@@ -85,6 +85,11 @@ class _QrPairingScannerScreenState
 
   Future<bool?> _showConfirmDialog(QrPairingPayload qr, String safetyCode) {
     final theme = ref.read(hudThemeProvider);
+    final primaryColor = theme.primaryColor;
+    final onPrimaryColor =
+        ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
     final formattedCode = '${safetyCode.substring(0, 3)} ${safetyCode.substring(3)}';
 
     return showDialog<bool>(
@@ -97,28 +102,28 @@ class _QrPairingScannerScreenState
           side: theme.cardBorderSide,
         ),
         title: Text(
-          'Authorize Web Portal?',
+          'Authorize Device?',
           style: TextStyle(color: theme.textColor, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Confirm this 6-digit safety code matches the OdoHUD Web Portal screen before authorizing this browser:',
+              'Confirm this 6-digit safety code matches the other device before authorizing:',
               style: TextStyle(color: theme.subtitleColor, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.electricGreen.withValues(alpha: 0.12),
+                color: primaryColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.electricGreen.withValues(alpha: 0.4)),
+                border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
               ),
               child: Text(
                 formattedCode,
-                style: const TextStyle(
-                  color: AppColors.electricGreen,
+                style: TextStyle(
+                  color: primaryColor,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 4,
@@ -134,8 +139,8 @@ class _QrPairingScannerScreenState
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.electricGreen,
-              foregroundColor: Colors.black,
+              backgroundColor: primaryColor,
+              foregroundColor: onPrimaryColor,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Authorize & Sync', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -147,6 +152,8 @@ class _QrPairingScannerScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = ref.watch(hudThemeProvider);
+
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -157,7 +164,7 @@ class _QrPairingScannerScreenState
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text(
-          'Scan Web Portal QR',
+          'Scan Device QR',
           style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
         ),
       ),
@@ -173,7 +180,7 @@ class _QrPairingScannerScreenState
               height: 240,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.electricGreen, width: 3),
+                border: Border.all(color: theme.primaryColor, width: 3),
               ),
             ),
           ),
@@ -188,7 +195,7 @@ class _QrPairingScannerScreenState
                 borderRadius: BorderRadius.circular(HudTheme.cardRadius),
               ),
               child: const Text(
-                'Point your camera at the QR code on OdoHUD Web Portal to establish an end-to-end encrypted companion link.',
+                'Point your camera at the QR code on your other device to establish an end-to-end encrypted link.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
