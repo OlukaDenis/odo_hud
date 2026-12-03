@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../providers/sync_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../widgets/settings/data_backup_card.dart';
 import '../widgets/settings/permissions_nav_card.dart';
@@ -11,6 +12,7 @@ import '../widgets/settings/speed_alerts_card.dart';
 import '../widgets/settings/speed_calibration_card.dart';
 import 'settings/about_settings_screen.dart';
 import 'settings/display_settings_screen.dart';
+import 'settings/linked_devices_screen.dart';
 import 'settings/units_settings_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -114,6 +116,31 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 18),
 
           const DataBackupCard(),
+          const SizedBox(height: 18),
+
+          SettingsSectionLabel(text: 'Sync & Devices', theme: theme),
+          SettingsGroupCard(
+            theme: theme,
+            children: [
+              SettingsRow(
+                theme: theme,
+                icon: Icons.devices_rounded,
+                title: 'Linked Devices',
+                valueText: '${ref.watch(syncProvider).companions.length} linked',
+                onTap: () {
+                  try {
+                    context.push('/settings/linked-devices');
+                  } catch (_) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const LinkedDevicesScreen(),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
 
           SettingsSectionLabel(text: 'About', theme: theme),

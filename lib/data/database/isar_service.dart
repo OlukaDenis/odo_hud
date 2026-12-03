@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import '../models/telemetry_record.dart';
 import '../models/theme_config_record.dart';
 import '../models/trip_record.dart';
@@ -189,10 +190,34 @@ class IsarService {
 
   // --- Trip Records ---
 
+  static const _uuid = Uuid();
+
   Future<Id> saveTrip(TripRecord trip) {
+    if (trip.syncUuid == null || trip.syncUuid!.isEmpty) {
+      trip.syncUuid = _uuid.v4();
+    }
     return _enqueueWrite((db) async {
       return await db.tripRecords.put(trip);
     });
+  }
+
+  Future<TripRecord?> getTripBySyncUuid(String syncUuid) async {
+    final db = await isar;
+    return db.tripRecords.filter().syncUuidEqualTo(syncUuid).findFirst();
+  }
+
+  Future<List<TripRecord>> getAllTripsWithSyncUuids() async {
+    final trips = await getAllTrips();
+    final missing = trips.where((t) => t.syncUuid == null || t.syncUuid!.isEmpty).toList();
+    if (missing.isNotEmpty) {
+      await _enqueueWrite((db) async {
+        for (final t in missing) {
+          t.syncUuid = _uuid.v4();
+          await db.tripRecords.put(t);
+        }
+      });
+    }
+    return trips;
   }
 
   Future<List<TripRecord>> getAllTrips() async {

@@ -15,6 +15,7 @@ import '../services/geocoding_service.dart';
 import '../services/location_service.dart';
 import '../services/native_hud_service.dart';
 import '../services/sensor_service.dart';
+import '../services/sync/sync_orchestrator.dart';
 import 'ride_mode_provider.dart';
 import 'speed_calibration_provider.dart';
 import 'theme_provider.dart';
@@ -246,6 +247,24 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     // GPS location stream & foreground service stay paused until Start is tapped.
     _subscribeSensors();
     unawaited(_pushIdleHomeWidgetSnapshot());
+    unawaited(
+      SyncOrchestrator.instance.broadcastLiveTelemetry(
+        isRecording: false,
+        isPaused: false,
+        rideMode: _activeRideMode.name,
+        speedKmh: 0,
+        displaySpeedKmh: 0,
+        tripDistanceKm: 0,
+        movingSeconds: 0,
+        headingDeg: 0,
+        latitude: 0,
+        longitude: 0,
+        isGpsLocked: false,
+        altitudeMeters: 0,
+        force: true,
+        ephemeralOnly: false,
+      ),
+    );
   }
 
   Future<void> _startTrackingServices() async {
@@ -437,6 +456,28 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
           routeRevision: routeUpdated ? _routeRevision : null,
         );
         _pushNativeHudTelemetry();
+        if (state.isRecordingTrip) {
+          unawaited(
+            SyncOrchestrator.instance.broadcastLiveTelemetry(
+              isRecording: true,
+              isPaused: state.isTripPaused,
+              rideMode: _activeRideMode.name,
+              speedKmh: speedKmh,
+              displaySpeedKmh: displayKmh,
+              tripDistanceKm: tripKm,
+              movingSeconds: activeMovingSecs,
+              headingDeg: effectiveHeading,
+              latitude: update.latitude,
+              longitude: update.longitude,
+              isGpsLocked: update.isGpsLocked,
+              altitudeMeters: update.altitudeMeters,
+              latestRoutePoint:
+                  routeUpdated && _activeRoutePoints.isNotEmpty
+                      ? _activeRoutePoints.last
+                      : null,
+            ),
+          );
+        }
       },
       onError: (e) {
         state = state.copyWith(isGpsLocked: false);
@@ -660,6 +701,26 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     trip.routePoints = List.from(_activeRoutePoints);
 
     await _isar.saveTrip(trip);
+    unawaited(SyncOrchestrator.instance.broadcastTripUpsert(trip));
+    unawaited(SyncOrchestrator.instance.sendOdometerAndSettings());
+    unawaited(
+      SyncOrchestrator.instance.broadcastLiveTelemetry(
+        isRecording: false,
+        isPaused: false,
+        rideMode: _activeRideMode.name,
+        speedKmh: 0,
+        displaySpeedKmh: 0,
+        tripDistanceKm: 0,
+        movingSeconds: 0,
+        headingDeg: 0,
+        latitude: 0,
+        longitude: 0,
+        isGpsLocked: false,
+        altitudeMeters: 0,
+        force: true,
+        ephemeralOnly: false,
+      ),
+    );
 
     // Reset all dashboard counts back to 0.0 ready for the next ride
     _activeTripMeters = 0.0;
@@ -745,6 +806,24 @@ class TelemetryNotifier extends StateNotifier<TelemetryState> {
     );
 
     unawaited(_pushIdleHomeWidgetSnapshot());
+    unawaited(
+      SyncOrchestrator.instance.broadcastLiveTelemetry(
+        isRecording: false,
+        isPaused: false,
+        rideMode: _activeRideMode.name,
+        speedKmh: 0,
+        displaySpeedKmh: 0,
+        tripDistanceKm: 0,
+        movingSeconds: 0,
+        headingDeg: 0,
+        latitude: 0,
+        longitude: 0,
+        isGpsLocked: false,
+        altitudeMeters: 0,
+        force: true,
+        ephemeralOnly: false,
+      ),
+    );
   }
 
   String _generateHumanTripTitle(DateTime dt) {

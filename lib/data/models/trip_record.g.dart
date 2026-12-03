@@ -72,13 +72,18 @@ const TripRecordSchema = CollectionSchema(
       name: r'startTime',
       type: IsarType.dateTime,
     ),
-    r'title': PropertySchema(
+    r'syncUuid': PropertySchema(
       id: 11,
+      name: r'syncUuid',
+      type: IsarType.string,
+    ),
+    r'title': PropertySchema(
+      id: 12,
       name: r'title',
       type: IsarType.string,
     ),
     r'topSpeedKmh': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'topSpeedKmh',
       type: IsarType.double,
     )
@@ -88,7 +93,21 @@ const TripRecordSchema = CollectionSchema(
   deserialize: _tripRecordDeserialize,
   deserializeProp: _tripRecordDeserializeProp,
   idName: r'id',
-  indexes: {},
+  indexes: {
+    r'syncUuid': IndexSchema(
+      id: -4185038440025156770,
+      name: r'syncUuid',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'syncUuid',
+          type: IndexType.hash,
+          caseSensitive: true,
+        )
+      ],
+    )
+  },
   links: {},
   embeddedSchemas: {},
   getId: _tripRecordGetId,
@@ -121,6 +140,12 @@ int _tripRecordEstimateSize(
       bytesCount += 3 + value.length * 3;
     }
   }
+  {
+    final value = object.syncUuid;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   bytesCount += 3 + object.title.length * 3;
   return bytesCount;
 }
@@ -142,8 +167,9 @@ void _tripRecordSerialize(
   writer.writeString(offsets[8], object.rideMode);
   writer.writeString(offsets[9], object.routePointsJson);
   writer.writeDateTime(offsets[10], object.startTime);
-  writer.writeString(offsets[11], object.title);
-  writer.writeDouble(offsets[12], object.topSpeedKmh);
+  writer.writeString(offsets[11], object.syncUuid);
+  writer.writeString(offsets[12], object.title);
+  writer.writeDouble(offsets[13], object.topSpeedKmh);
 }
 
 TripRecord _tripRecordDeserialize(
@@ -165,8 +191,9 @@ TripRecord _tripRecordDeserialize(
   object.rideMode = reader.readStringOrNull(offsets[8]);
   object.routePointsJson = reader.readStringOrNull(offsets[9]);
   object.startTime = reader.readDateTime(offsets[10]);
-  object.title = reader.readString(offsets[11]);
-  object.topSpeedKmh = reader.readDouble(offsets[12]);
+  object.syncUuid = reader.readStringOrNull(offsets[11]);
+  object.title = reader.readString(offsets[12]);
+  object.topSpeedKmh = reader.readDouble(offsets[13]);
   return object;
 }
 
@@ -200,8 +227,10 @@ P _tripRecordDeserializeProp<P>(
     case 10:
       return (reader.readDateTime(offset)) as P;
     case 11:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 12:
+      return (reader.readString(offset)) as P;
+    case 13:
       return (reader.readDouble(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -293,6 +322,71 @@ extension TripRecordQueryWhere
         upper: upperId,
         includeUpper: includeUpper,
       ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterWhereClause> syncUuidIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'syncUuid',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterWhereClause> syncUuidIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'syncUuid',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterWhereClause> syncUuidEqualTo(
+      String? syncUuid) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'syncUuid',
+        value: [syncUuid],
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterWhereClause> syncUuidNotEqualTo(
+      String? syncUuid) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'syncUuid',
+              lower: [],
+              upper: [syncUuid],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'syncUuid',
+              lower: [syncUuid],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'syncUuid',
+              lower: [syncUuid],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'syncUuid',
+              lower: [],
+              upper: [syncUuid],
+              includeUpper: false,
+            ));
+      }
     });
   }
 }
@@ -1243,6 +1337,157 @@ extension TripRecordQueryFilter
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'syncUuid',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      syncUuidIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'syncUuid',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      syncUuidGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'syncUuid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      syncUuidStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'syncUuid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> syncUuidMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'syncUuid',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      syncUuidIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'syncUuid',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition>
+      syncUuidIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'syncUuid',
+        value: '',
+      ));
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterFilterCondition> titleEqualTo(
     String value, {
     bool caseSensitive = true,
@@ -1587,6 +1832,18 @@ extension TripRecordQuerySortBy
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortBySyncUuid() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'syncUuid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortBySyncUuidDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'syncUuid', Sort.desc);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterSortBy> sortByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.asc);
@@ -1764,6 +2021,18 @@ extension TripRecordQuerySortThenBy
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenBySyncUuid() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'syncUuid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenBySyncUuidDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'syncUuid', Sort.desc);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QAfterSortBy> thenByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'title', Sort.asc);
@@ -1863,6 +2132,13 @@ extension TripRecordQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TripRecord, TripRecord, QDistinct> distinctBySyncUuid(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'syncUuid', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<TripRecord, TripRecord, QDistinct> distinctByTitle(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -1951,6 +2227,12 @@ extension TripRecordQueryProperty
   QueryBuilder<TripRecord, DateTime, QQueryOperations> startTimeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'startTime');
+    });
+  }
+
+  QueryBuilder<TripRecord, String?, QQueryOperations> syncUuidProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'syncUuid');
     });
   }
 

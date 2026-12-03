@@ -10,6 +10,7 @@ import '../../../providers/theme_provider.dart';
 import '../../../services/native_hud_service.dart';
 import '../../widgets/settings/settings_section_primitives.dart';
 import 'privacy_policy_screen.dart';
+import 'terms_and_conditions_screen.dart';
 
 final appVersionProvider = FutureProvider<String>((ref) {
   return NativeHudService.instance.getAppVersion();
@@ -146,6 +147,22 @@ class AboutSettingsScreen extends ConsumerWidget {
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const PrivacyPolicyScreen(),
+                      ),
+                    );
+                  }
+                },
+              ),
+              SettingsRow(
+                theme: theme,
+                icon: Icons.description_outlined,
+                title: 'Terms & Conditions',
+                onTap: () {
+                  try {
+                    context.push('/settings/terms-and-conditions');
+                  } catch (_) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const TermsAndConditionsScreen(),
                       ),
                     );
                   }
