@@ -79,11 +79,11 @@ void main() {
   group('Global Primary Color Tests', () {
     test('AppColors.primaryColor is defaultSpeedColor', () {
       expect(AppColors.primaryColor, equals(AppColors.defaultSpeedColor));
-      expect(AppColors.primaryColor.toARGB32(), equals(0xFFFFFFFF));
+      expect(AppColors.primaryColor.toARGB32(), equals(0xFF028AC4));
     });
 
     test('HudTheme.primaryColor matches speedNormal', () {
-      final config = ThemeConfigRecord()..speedColorNormal = 0xFFFFFFFF;
+      final config = ThemeConfigRecord();
       final theme = HudTheme(config);
       expect(theme.primaryColor, equals(theme.speedNormal));
       expect(theme.primaryColor, equals(AppColors.defaultSpeedColor));

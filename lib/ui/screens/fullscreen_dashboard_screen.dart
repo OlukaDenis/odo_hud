@@ -7,6 +7,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
+import '../../models/speed_display_skin.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../widgets/action_bar.dart';
@@ -179,32 +180,55 @@ class _FullscreenDashboardScreenState
                   final isLandscape = orientation == Orientation.landscape;
 
                   if (isLandscape) {
+                    final isMapSkin = theme.speedSkin == SpeedDisplaySkin.map;
                     return Row(
                       children: [
                         Expanded(
                           flex: 13,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Center(
-                                  child: SpeedDisplay(
-                                    currentSpeed: currentSpeed,
-                                    speedKmh: telemetry.displaySpeedKmh,
-                                    isMetric: isMetric,
-                                    theme: theme,
-                                  ),
+                          child: isMapSkin
+                              ? Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: SpeedDisplay(
+                                        currentSpeed: currentSpeed,
+                                        speedKmh: telemetry.displaySpeedKmh,
+                                        isMetric: isMetric,
+                                        theme: theme,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 10,
+                                      left: 0,
+                                      right: 0,
+                                      child: Center(
+                                        child: RideModeSwitch(theme: theme),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    Expanded(
+                                      child: Center(
+                                        child: SpeedDisplay(
+                                          currentSpeed: currentSpeed,
+                                          speedKmh: telemetry.displaySpeedKmh,
+                                          isMetric: isMetric,
+                                          theme: theme,
+                                        ),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: 4,
+                                        bottom: 10,
+                                      ),
+                                      child: Center(
+                                        child: RideModeSwitch(theme: theme),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              Positioned(
-                                bottom: 12,
-                                left: 0,
-                                right: 0,
-                                child: Center(
-                                  child: RideModeSwitch(theme: theme),
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
                         Expanded(
                           flex: 7,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/hud_theme.dart';
+import '../../models/speed_display_skin.dart';
 import '../../models/telemetry_state.dart';
 import 'auxiliary_grid.dart';
 import 'ride_mode_switch.dart';
@@ -32,33 +33,54 @@ class DashboardLandscapeLayout extends StatelessWidget {
     final currentSpeed = isMetric
         ? telemetry.displaySpeedKmh
         : telemetry.displaySpeedMph;
+    final isMapSkin = theme.speedSkin == SpeedDisplaySkin.map;
 
     return Row(
       children: [
-        // Left 3/4 (75%): Speedometer / Map Skin + Floating Ride Mode Switch
+        // Left 3/4 (75%): Speedometer / Map Skin + Non-overlapping Ride Mode Switch
         Expanded(
           flex: 3,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: SpeedDisplay(
-                  currentSpeed: currentSpeed,
-                  speedKmh: telemetry.displaySpeedKmh,
-                  isMetric: isMetric,
-                  theme: theme,
-                  onTap: onSelectSkin,
+          child: isMapSkin
+              ? Stack(
+                  children: [
+                    Positioned.fill(
+                      child: SpeedDisplay(
+                        currentSpeed: currentSpeed,
+                        speedKmh: telemetry.displaySpeedKmh,
+                        isMetric: isMetric,
+                        theme: theme,
+                        onTap: onSelectSkin,
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: RideModeSwitch(theme: theme),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: SpeedDisplay(
+                        currentSpeed: currentSpeed,
+                        speedKmh: telemetry.displaySpeedKmh,
+                        isMetric: isMetric,
+                        theme: theme,
+                        onTap: onSelectSkin,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 8),
+                      child: Center(
+                        child: RideModeSwitch(theme: theme),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Positioned(
-                bottom: 12,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: RideModeSwitch(theme: theme),
-                ),
-              ),
-            ],
-          ),
         ),
 
         // Right 1/4 (25%): Compact 2×2 Telemetry Grid + Action Bar

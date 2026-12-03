@@ -146,9 +146,6 @@ class _TripSpeedChartCardState extends State<TripSpeedChartCard> {
     final activeSample =
         _scrubIndex != null ? samples[_scrubIndex!] : null;
 
-    final avgDisp = widget.isMetric
-        ? widget.trip.avgSpeedKmh
-        : UnitConverter.kmhToMph(widget.trip.avgSpeedKmh);
     final peakDisp = samples[peakIndex].speedDisplay;
 
     final lineColor = theme.speedNormal == Colors.white
@@ -165,7 +162,7 @@ class _TripSpeedChartCardState extends State<TripSpeedChartCard> {
               child: Text(
                 activeSample != null
                     ? '${activeSample.speedDisplay.toStringAsFixed(0)} $unit'
-                    : 'Peak ${peakDisp.toStringAsFixed(0)} $unit',
+                    : 'Speed Over Time',
                 style: TextStyle(
                   color: theme.textColor,
                   fontSize: 14,
@@ -177,7 +174,7 @@ class _TripSpeedChartCardState extends State<TripSpeedChartCard> {
             Text(
               activeSample != null
                   ? 'at ${UnitConverter.formatCompactTime(activeSample.elapsedSeconds)}'
-                  : 'Avg ${avgDisp.toStringAsFixed(0)} $unit · Drag to inspect',
+                  : 'Max ${peakDisp.toStringAsFixed(0)} $unit · Drag to inspect',
               style: TextStyle(
                 color: theme.subtitleColor,
                 fontSize: 11.5,

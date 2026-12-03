@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/hud_theme.dart';
 import '../data/database/isar_service.dart';
 import '../data/models/theme_config_record.dart';
+import '../services/sync/sync_orchestrator.dart';
 
 import 'ride_mode_provider.dart';
 import 'speed_font_size_provider.dart';
@@ -78,6 +79,7 @@ class ThemeConfigNotifier extends StateNotifier<ThemeConfigRecord> {
     _saveDebounceTimer = Timer(delay, () async {
       try {
         await IsarService.instance.saveThemeConfig(state);
+        unawaited(SyncOrchestrator.instance.sendOdometerAndSettings());
       } catch (e) {
         debugPrint('Error saving theme config in background: $e');
       }

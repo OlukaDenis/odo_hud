@@ -72,6 +72,13 @@ class PrivacyPolicyScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _buildSection(
             theme: theme,
+            title: 'Optional Web Portal & Private Sync',
+            body:
+                'If you link your phone to the OdoHUD Web Portal by scanning a QR code, your trips and live ride stats are end-to-end encrypted so only your phone and linked browser can read them. Linked browsers automatically sign out if OdoHUD is not opened for 14 days, and you can unlink any browser at any time.',
+          ),
+          const SizedBox(height: 12),
+          _buildSection(
+            theme: theme,
             title: 'No Ads or Third-Party Tracking',
             body:
                 'OdoHUD contains no advertising SDKs, no behavioral analytics, and does not sell or share your location or trip history with third parties.',
