@@ -80,7 +80,7 @@ void main() {
     );
 
     testWidgets(
-      'TripSpeedChartCard renders Peak/Avg header for route points and fallback when empty',
+      'TripSpeedChartCard renders Speed Over Time header with max speed for route points and fallback when empty',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -94,8 +94,8 @@ void main() {
           ),
         );
 
-        expect(find.text('Peak 118 km/h'), findsOneWidget);
-        expect(find.textContaining('Drag to inspect'), findsOneWidget);
+        expect(find.text('Speed Over Time'), findsOneWidget);
+        expect(find.text('Max 118 km/h · Drag to inspect'), findsOneWidget);
 
         await tester.pumpWidget(
           MaterialApp(
