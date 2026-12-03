@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 
 /// Enlarged Ergonomic Bottom Action Bar.
 /// Exclusively houses the trip control actions:
-/// 1. Start / Stop Trip Recording
-/// 2. Pause / Resume Recording
-/// 3. Guarded Hold-to-Reset Trip
+/// - Idle: Full-width `Start` button
+/// - Active trip: Balanced 50/50 split of `Pause` / `Resume` and `Stop`
 class ActionBar extends StatelessWidget {
   final bool isRecordingTrip;
   final VoidCallback onToggleRecording;
   final bool isTripPaused;
   final VoidCallback? onTogglePause;
-  final VoidCallback onResetTrip;
   final HudTheme theme;
 
   // Retained as optional for backwards compatibility
@@ -30,7 +27,6 @@ class ActionBar extends StatelessWidget {
     required this.onToggleRecording,
     this.isTripPaused = false,
     this.onTogglePause,
-    required this.onResetTrip,
     required this.theme,
     this.isHudMirrored = false,
     this.onToggleHud,
@@ -53,28 +49,12 @@ class ActionBar extends StatelessWidget {
           child: isRecordingTrip
               ? Row(
                   children: [
-                    // 1. Pause / Resume Button (shown only while trip is active)
-                    SizedBox(
-                      width: 52,
-                      height: 48,
-                      child: _buildPauseResumeButton(),
-                    ),
+                    // 1. Pause / Resume Button (50% width while recording)
+                    Expanded(child: _buildPauseResumeButton()),
                     const SizedBox(width: 12),
 
-                    // 2. Stop Button
+                    // 2. Stop Button (50% width while recording)
                     Expanded(child: _buildStartStopButton()),
-                    const SizedBox(width: 12),
-
-                    // 3. Reset / Discard Button (shown only while trip is active)
-                    SizedBox(
-                      width: 52,
-                      height: 48,
-                      child: _ResetButton(
-                        onReset: onResetTrip,
-                        theme: theme,
-                        isRecordingTrip: isRecordingTrip,
-                      ),
-                    ),
                   ],
                 )
               : Row(
@@ -153,31 +133,35 @@ class ActionBar extends StatelessWidget {
   Widget _buildPauseResumeButton() {
     final canPause = isRecordingTrip;
     final isPaused = isTripPaused;
-
-    Color bg;
-    Color border;
-    Color fg;
-    IconData icon;
-    String tooltip;
-
     final isDark = theme.isDarkMode;
+
+    final Color bg;
+    final Color border;
+    final Color fg;
+    final IconData icon;
+    final String label;
+    final String tooltip;
+
     if (!canPause) {
       bg = isDark ? theme.cardBackgroundColor : const Color(0xFFE8E8ED);
       border = theme.cardBorderColor.withValues(alpha: 0.4);
       fg = isDark ? Colors.white24 : Colors.black26;
       icon = Icons.pause_rounded;
+      label = 'Pause';
       tooltip = 'Pause Recording';
     } else if (isPaused) {
       bg = isDark ? const Color(0xFF10261A) : const Color(0xFFE8F5E9);
       border = const Color(0xFF34D399);
       fg = isDark ? const Color(0xFF34D399) : const Color(0xFF00897B);
       icon = Icons.play_arrow_rounded;
+      label = 'Resume';
       tooltip = 'Resume Recording';
     } else {
       bg = isDark ? const Color(0xFF281C09) : const Color(0xFFFFF3E0);
       border = const Color(0xFFFFB340);
       fg = isDark ? const Color(0xFFFFB340) : const Color(0xFFE65100);
       icon = Icons.pause_rounded;
+      label = 'Pause';
       tooltip = 'Pause Recording';
     }
 
@@ -202,60 +186,29 @@ class ActionBar extends StatelessWidget {
                 width: 0.9,
               ),
             ),
-            child: Center(child: Icon(icon, size: 22, color: fg)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResetButton extends StatelessWidget {
-  final VoidCallback onReset;
-  final HudTheme theme;
-  final bool isRecordingTrip;
-
-  const _ResetButton({
-    required this.onReset,
-    required this.theme,
-    required this.isRecordingTrip,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = theme.isDarkMode;
-    final bg = isDark ? theme.cardBackgroundColor : const Color(0xFFE8E8ED);
-    final border = isRecordingTrip
-        ? AppColors.criticalRed.withValues(alpha: 0.6)
-        : theme.cardBorderColor;
-    final fg = isRecordingTrip
-        ? AppColors.criticalRed
-        : theme.textColor.withValues(alpha: 0.85);
-
-    return Material(
-      color: Colors.transparent,
-      child: Tooltip(
-        message: isRecordingTrip
-            ? 'Discard Trip & Reset'
-            : 'Reset Trip Counters',
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.mediumImpact();
-            onReset();
-          },
-          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-          child: Ink(
-            height: 48,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-              border: Border.all(
-                color: border.withValues(alpha: 0.45),
-                width: 0.8,
-              ),
-            ),
             child: Center(
-              child: Icon(Icons.refresh_rounded, size: 22, color: fg),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 22, color: fg),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: theme.getTelemetryTextStyle(
+                          fontSize: 15,
+                          color: fg,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),

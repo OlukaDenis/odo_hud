@@ -173,13 +173,19 @@ class AboutSettingsScreen extends ConsumerWidget {
                 icon: Icons.explore_outlined,
                 title: 'Replay App Tour',
                 onTap: () {
+                  final tourNotifier = ref.read(dashboardTourProvider.notifier);
                   ref.read(mainTabProvider.notifier).state = 0;
-                  ref.read(dashboardTourProvider.notifier).replayTour();
+                  SystemChrome.setEnabledSystemUIMode(
+                    SystemUiMode.immersiveSticky,
+                  );
                   try {
                     context.go('/dashboard');
                   } catch (_) {
                     Navigator.of(context).popUntil((r) => r.isFirst);
                   }
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    tourNotifier.replayTour();
+                  });
                 },
               ),
             ],

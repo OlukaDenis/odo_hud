@@ -148,7 +148,7 @@ void main() {
       },
     );
 
-    testWidgets('ActionBar renders enlarged Start, Pause, and Reset actions', (
+    testWidgets('ActionBar renders balanced Pause and Stop actions without Reset', (
       tester,
     ) async {
       bool tripToggled = false;
@@ -162,7 +162,6 @@ void main() {
               onToggleRecording: () => tripToggled = true,
               isTripPaused: false,
               onTogglePause: () => pauseToggled = true,
-              onResetTrip: () {},
               theme: testTheme,
             ),
           ),
@@ -170,8 +169,9 @@ void main() {
       );
 
       expect(find.text('Stop'), findsOneWidget);
+      expect(find.text('Pause'), findsOneWidget);
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
       // Verify HUD flip & landscape are NOT in bottom action bar
       expect(find.byIcon(Icons.flip_rounded), findsNothing);
@@ -180,7 +180,7 @@ void main() {
       await tester.tap(find.text('Stop'));
       expect(tripToggled, isTrue);
 
-      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.tap(find.text('Pause'));
       expect(pauseToggled, isTrue);
     });
   });

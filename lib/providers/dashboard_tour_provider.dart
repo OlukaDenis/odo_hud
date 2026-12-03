@@ -27,7 +27,7 @@ class DashboardTourState {
 
 class DashboardTourNotifier extends StateNotifier<DashboardTourState> {
   static const _prefKey = 'dashboard_tour_completed';
-  static const int totalSteps = 6;
+  static const int totalSteps = 8;
 
   DashboardTourNotifier() : super(const DashboardTourState());
 
@@ -66,6 +66,12 @@ class DashboardTourNotifier extends StateNotifier<DashboardTourState> {
       state = state.copyWith(currentStep: state.currentStep + 1);
     } else {
       await completeTour();
+    }
+  }
+
+  void previousStep() {
+    if (state.currentStep > 0) {
+      state = state.copyWith(currentStep: state.currentStep - 1);
     }
   }
 

@@ -57,6 +57,10 @@ class PermissionService {
 
   Future<bool> requestLocationWhenInUse() async {
     final status = await Permission.locationWhenInUse.request();
+    if (status.isPermanentlyDenied) {
+      await openAppSettings();
+      return await Permission.locationWhenInUse.isGranted;
+    }
     return status.isGranted;
   }
 
@@ -70,6 +74,10 @@ class PermissionService {
 
   Future<bool> requestNotification() async {
     final status = await Permission.notification.request();
+    if (status.isPermanentlyDenied) {
+      await openAppSettings();
+      return await Permission.notification.isGranted;
+    }
     return status.isGranted;
   }
 

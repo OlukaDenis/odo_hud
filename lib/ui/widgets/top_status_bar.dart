@@ -25,6 +25,7 @@ class TopStatusBar extends StatefulWidget {
   final VoidCallback? onToggleOrientation;
   final VoidCallback? onSelectSkin;
   final GlobalKey? historyButtonKey;
+  final GlobalKey? settingsButtonKey;
 
   const TopStatusBar({
     super.key,
@@ -46,6 +47,7 @@ class TopStatusBar extends StatefulWidget {
     this.onToggleOrientation,
     this.onSelectSkin,
     this.historyButtonKey,
+    this.settingsButtonKey,
   });
 
   @override
@@ -164,6 +166,7 @@ class _TopStatusBarState extends State<TopStatusBar>
             icon: Icons.settings,
             tooltip: 'Settings',
             onTap: widget.onOpenSettings!,
+            buttonKey: widget.settingsButtonKey,
           );
         }
 

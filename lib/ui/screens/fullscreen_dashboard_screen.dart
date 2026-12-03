@@ -4,20 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../models/speed_display_skin.dart';
+import '../../providers/permissions_provider.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/permission_service.dart';
 import '../widgets/action_bar.dart';
+import '../widgets/notification_permission_sheet.dart';
 import '../widgets/ride_mode_switch.dart';
 import '../widgets/speed_display.dart';
 
 /// Fullscreen minimal HUD dashboard.
 /// Shows the dominant speed display, minimal distance and minutes cards,
 /// floating HUD flip & exit controls, and a bottom trip control overlay
-/// (Start when idle; Pause / Stop / Reset when recording).
+/// (Start when idle; Pause / Stop when recording).
 class FullscreenDashboardScreen extends ConsumerStatefulWidget {
   const FullscreenDashboardScreen({super.key});
 
@@ -54,77 +56,22 @@ class _FullscreenDashboardScreenState
     if (telemetry.isRecordingTrip) {
       await notifier.stopTripRecording();
     } else {
+      try {
+        final report = await PermissionService.instance.checkCurrentStatus();
+        if (!report.notification && mounted) {
+          final theme = ref.read(hudThemeProvider);
+          await NotificationPermissionSheet.show(
+            context,
+            theme: theme,
+            onAllow: () => ref
+                .read(permissionStatusProvider.notifier)
+                .requestNotification(),
+          );
+        }
+      } catch (_) {}
+      if (!mounted) return;
       await notifier.startTripRecording();
     }
-  }
-
-  void _confirmResetTrip() {
-    final theme = ref.read(hudThemeProvider);
-    HapticFeedback.selectionClick();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor:
-            theme.isDarkMode ? const Color(0xFF161616) : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-          side: theme.cardBorderSide,
-        ),
-        title: Row(
-          children: [
-            const Icon(
-              Icons.warning_amber_rounded,
-              color: AppColors.criticalRed,
-              size: 22,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Discard Trip?',
-              style: TextStyle(
-                color: theme.textColor,
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'This will cancel the active recording and reset all trip counters to 0.',
-          style: TextStyle(
-            color: theme.subtitleColor,
-            fontSize: 13.5,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              'Keep Riding',
-              style: TextStyle(color: theme.subtitleColor),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.criticalRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(HudTheme.cardRadius),
-              ),
-            ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              HapticFeedback.heavyImpact();
-              ref.read(telemetryProvider.notifier).resetTrip();
-            },
-            child: const Text(
-              'Discard & Reset',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -160,7 +107,6 @@ class _FullscreenDashboardScreenState
       isTripPaused: telemetry.isTripPaused,
       onTogglePause: () =>
           ref.read(telemetryProvider.notifier).togglePauseTripRecording(),
-      onResetTrip: _confirmResetTrip,
       theme: theme,
     );
 

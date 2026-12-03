@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:odo_hud/providers/dashboard_tour_provider.dart';
+import 'package:odo_hud/providers/navigation_tab_provider.dart';
 import 'package:odo_hud/ui/screens/permissions_screen.dart';
 import 'package:odo_hud/ui/screens/settings/about_settings_screen.dart';
 import 'package:odo_hud/ui/screens/settings/display_settings_screen.dart';
 import 'package:odo_hud/ui/screens/settings/privacy_policy_screen.dart';
 import 'package:odo_hud/ui/screens/settings/units_settings_screen.dart';
 import 'package:odo_hud/ui/screens/settings_screen.dart';
+import 'package:odo_hud/ui/widgets/permission_card.dart';
 
 void main() {
   group('Settings & Permissions Screen Tests', () {
@@ -111,7 +114,7 @@ void main() {
       },
     );
 
-    testWidgets('PermissionsScreen renders detailed system and OEM tuning',
+    testWidgets('PermissionsScreen renders detailed permission cards and OEM tuning',
         (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
@@ -124,11 +127,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Permissions'), findsOneWidget);
-      expect(find.text('GPS Location'), findsOneWidget);
-      expect(find.text('Notifications'), findsOneWidget);
-      expect(find.text('Battery Whitelist'), findsOneWidget);
-      expect(find.text('Floating HUD Overlay'), findsOneWidget);
+      expect(find.text(PermissionCopy.locationTitle), findsOneWidget);
+      expect(find.text(PermissionCopy.locationDescription), findsOneWidget);
+      expect(find.text(PermissionCopy.notificationsTitle), findsOneWidget);
+      expect(
+        find.text(PermissionCopy.notificationsDescription),
+        findsOneWidget,
+      );
+      expect(find.text(PermissionCopy.batteryTitle), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('OEM Autostart Guide'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(PermissionCopy.overlayTitle), findsOneWidget);
+      expect(find.text(PermissionCopy.overlayDescription), findsOneWidget);
       expect(find.text('OEM Autostart Guide'), findsOneWidget);
     });
+
+    testWidgets(
+      'AboutSettingsScreen Replay App Tour switches to HUD tab and activates polished tour',
+      (tester) async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        container.read(mainTabProvider.notifier).state = 2;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: AboutSettingsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Replay App Tour'));
+        await tester.pumpAndSettle();
+
+        expect(container.read(mainTabProvider), 0);
+        expect(container.read(dashboardTourProvider).isActive, isTrue);
+        expect(container.read(dashboardTourProvider).currentStep, 0);
+      },
+    );
   });
 }

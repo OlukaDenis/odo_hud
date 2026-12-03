@@ -8,6 +8,7 @@ import '../../providers/theme_provider.dart';
 import '../../services/native_hud_service.dart';
 import '../../services/permission_service.dart';
 import '../widgets/oem_guide_modal.dart';
+import '../widgets/permission_card.dart';
 import '../widgets/settings/settings_section_primitives.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
@@ -117,69 +118,74 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
                 _buildStatusPill(coreReady, theme),
                 const SizedBox(height: 20),
                 SettingsSectionLabel(text: 'Access', theme: theme),
-                SettingsGroupCard(
+                PermissionCard(
                   theme: theme,
-                  children: [
-                    _buildPermissionRow(
-                      icon: Icons.gps_fixed_rounded,
-                      title: 'GPS Location',
-                      isGranted: locGranted,
-                      grantedLabel: 'Granted',
-                      actionLabel: 'Grant',
-                      onTap: () async {
-                        if (!locGranted) {
-                          await PermissionService.instance
-                              .requestLocationWhenInUse();
-                        } else {
-                          await PermissionService.instance
-                              .openAppSettingsPage();
-                        }
-                        _refreshPermissions();
-                      },
-                      theme: theme,
-                    ),
-                    _buildPermissionRow(
-                      icon: Icons.notifications_none_rounded,
-                      title: 'Notifications',
-                      isGranted: notifGranted,
-                      grantedLabel: 'Allowed',
-                      actionLabel: 'Enable',
-                      onTap: () async {
-                        if (!notifGranted) {
-                          await PermissionService.instance
-                              .requestNotification();
-                          _refreshPermissions();
-                        }
-                      },
-                      theme: theme,
-                    ),
-                    _buildPermissionRow(
-                      icon: Icons.battery_saver_rounded,
-                      title: 'Battery Whitelist',
-                      isGranted: batteryIgnored,
-                      grantedLabel: 'Unrestricted',
-                      actionLabel: 'Allow',
-                      onTap: () async {
-                        await PermissionService.instance
-                            .requestBatteryOptimizationExemption();
-                        _refreshPermissions();
-                      },
-                      theme: theme,
-                    ),
-                    _buildPermissionRow(
-                      icon: Icons.picture_in_picture_alt_rounded,
-                      title: 'Floating HUD Overlay',
-                      isGranted: _overlayGranted,
-                      grantedLabel: 'Allowed',
-                      actionLabel: 'Enable',
-                      onTap: () async {
-                        await NativeHudService.instance
-                            .requestOverlayPermission();
-                        _refreshPermissions();
-                      },
-                      theme: theme,
-                    ),
-                  ],
+                  icon: Icons.gps_fixed_rounded,
+                  title: PermissionCopy.locationTitle,
+                  description: PermissionCopy.locationDescription,
+                  priority: PermissionPriority.required,
+                  isGranted: locGranted,
+                  grantedLabel: 'Granted',
+                  actionLabel: 'Grant',
+                  onTap: () async {
+                    if (!locGranted) {
+                      await PermissionService.instance
+                          .requestLocationWhenInUse();
+                    } else {
+                      await PermissionService.instance.openAppSettingsPage();
+                    }
+                    _refreshPermissions();
+                  },
+                ),
+                const SizedBox(height: 10),
+                PermissionCard(
+                  theme: theme,
+                  icon: Icons.notifications_none_rounded,
+                  title: PermissionCopy.notificationsTitle,
+                  description: PermissionCopy.notificationsDescription,
+                  priority: PermissionPriority.recommended,
+                  isGranted: notifGranted,
+                  grantedLabel: 'Allowed',
+                  actionLabel: 'Enable',
+                  onTap: () async {
+                    if (!notifGranted) {
+                      await PermissionService.instance.requestNotification();
+                    } else {
+                      await PermissionService.instance.openAppSettingsPage();
+                    }
+                    _refreshPermissions();
+                  },
+                ),
+                const SizedBox(height: 10),
+                PermissionCard(
+                  theme: theme,
+                  icon: Icons.battery_saver_rounded,
+                  title: PermissionCopy.batteryTitle,
+                  description: PermissionCopy.batteryDescription,
+                  priority: PermissionPriority.recommended,
+                  isGranted: batteryIgnored,
+                  grantedLabel: 'Unrestricted',
+                  actionLabel: 'Allow',
+                  onTap: () async {
+                    await PermissionService.instance
+                        .requestBatteryOptimizationExemption();
+                    _refreshPermissions();
+                  },
+                ),
+                const SizedBox(height: 10),
+                PermissionCard(
+                  theme: theme,
+                  icon: Icons.picture_in_picture_alt_rounded,
+                  title: PermissionCopy.overlayTitle,
+                  description: PermissionCopy.overlayDescription,
+                  priority: PermissionPriority.optional,
+                  isGranted: _overlayGranted,
+                  grantedLabel: 'Allowed',
+                  actionLabel: 'Enable',
+                  onTap: () async {
+                    await NativeHudService.instance.requestOverlayPermission();
+                    _refreshPermissions();
+                  },
                 ),
                 const SizedBox(height: 20),
                 SettingsSectionLabel(text: 'Background Reliability', theme: theme),
@@ -232,45 +238,6 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildPermissionRow({
-    required IconData icon,
-    required String title,
-    required bool isGranted,
-    required String grantedLabel,
-    required String actionLabel,
-    required VoidCallback onTap,
-    required HudTheme theme,
-  }) {
-    final statusColor =
-        isGranted ? theme.speedNormal : AppColors.warningAmber;
-
-    return SettingsRow(
-      theme: theme,
-      icon: icon,
-      iconColor: statusColor,
-      title: title,
-      showChevron: false,
-      onTap: onTap,
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isGranted
-              ? statusColor.withValues(alpha: 0.12)
-              : statusColor.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          isGranted ? grantedLabel : actionLabel,
-          style: TextStyle(
-            color: statusColor,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
       ),
     );
   }

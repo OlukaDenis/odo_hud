@@ -55,7 +55,7 @@ void main() {
     });
 
     testWidgets(
-        'ActionBar hides Pause and Reset before Start and shows them when recording',
+        'ActionBar shows only Start before recording and only Pause & Stop when recording',
         (tester) async {
       bool recordToggled = false;
 
@@ -70,7 +70,6 @@ void main() {
               onToggleOrientation: () {},
               isRecordingTrip: false,
               onToggleRecording: () => recordToggled = true,
-              onResetTrip: () {},
               theme: testTheme,
             ),
           ),
@@ -79,13 +78,14 @@ void main() {
 
       expect(find.text('Start'), findsOneWidget);
       expect(find.text('Stop'), findsNothing);
+      expect(find.text('Pause'), findsNothing);
       expect(find.byIcon(Icons.pause_rounded), findsNothing);
       expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
       await tester.tap(find.text('Start'));
       expect(recordToggled, isTrue);
 
-      // When recording IS active: Pause, Stop, and Reset are all visible
+      // When recording IS active: only Pause and Stop are visible (no Reset)
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -96,7 +96,6 @@ void main() {
               onToggleOrientation: () {},
               isRecordingTrip: true,
               onToggleRecording: () {},
-              onResetTrip: () {},
               theme: testTheme,
             ),
           ),
@@ -104,9 +103,10 @@ void main() {
       );
 
       expect(find.text('Stop'), findsOneWidget);
+      expect(find.text('Pause'), findsOneWidget);
       expect(find.text('Start'), findsNothing);
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
     });
 
     testWidgets('ActionBar toggles between Pause and Resume states',
@@ -122,16 +122,16 @@ void main() {
               onToggleRecording: () {},
               isTripPaused: false,
               onTogglePause: () => pauseToggled = true,
-              onResetTrip: () {},
               theme: testTheme,
             ),
           ),
         ),
       );
 
+      expect(find.text('Pause'), findsOneWidget);
       expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.tap(find.text('Pause'));
       expect(pauseToggled, isTrue);
 
       // Active recording and paused
@@ -143,13 +143,13 @@ void main() {
               onToggleRecording: () {},
               isTripPaused: true,
               onTogglePause: () {},
-              onResetTrip: () {},
               theme: testTheme,
             ),
           ),
         ),
       );
 
+      expect(find.text('Resume'), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     });
 

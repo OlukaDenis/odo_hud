@@ -4,29 +4,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/theme/hud_theme.dart';
 import '../../core/utils/unit_converter.dart';
 import '../../data/models/trip_record.dart';
 import '../../providers/dashboard_tour_provider.dart';
+import '../../providers/permissions_provider.dart';
 import '../../providers/telemetry_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/permission_service.dart';
 import '../widgets/action_bar.dart';
 import '../widgets/compass/compass_bottom_sheet.dart';
 import '../widgets/dashboard_landscape_layout.dart';
 import '../widgets/dashboard_portrait_layout.dart';
 import '../widgets/dashboard_tour_overlay.dart';
+import '../widgets/notification_permission_sheet.dart';
 import '../widgets/speed_skin_selection_sheet.dart';
 import '../widgets/top_status_bar.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   final bool embeddedInShell;
-  final GlobalKey? tripsNavTourKey;
+  final GlobalKey? speedTourKey;
+  final GlobalKey? rideModeTourKey;
+  final GlobalKey? actionBarTourKey;
+  final GlobalKey? telemetryGridTourKey;
+  final GlobalKey? topBarTourKey;
+  final GlobalKey? historyButtonTourKey;
+  final GlobalKey? settingsButtonTourKey;
 
   const DashboardScreen({
     super.key,
     this.embeddedInShell = false,
-    this.tripsNavTourKey,
+    this.speedTourKey,
+    this.rideModeTourKey,
+    this.actionBarTourKey,
+    this.telemetryGridTourKey,
+    this.topBarTourKey,
+    this.historyButtonTourKey,
+    this.settingsButtonTourKey,
   });
 
   @override
@@ -34,12 +48,29 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  final GlobalKey _speedTourKey = GlobalKey();
-  final GlobalKey _rideModeTourKey = GlobalKey();
-  final GlobalKey _actionBarTourKey = GlobalKey();
-  final GlobalKey _telemetryGridTourKey = GlobalKey();
-  final GlobalKey _topBarTourKey = GlobalKey();
-  final GlobalKey _tripSummaryTourKey = GlobalKey();
+  final GlobalKey _localSpeedTourKey = GlobalKey();
+  final GlobalKey _localRideModeTourKey = GlobalKey();
+  final GlobalKey _localActionBarTourKey = GlobalKey();
+  final GlobalKey _localTelemetryGridTourKey = GlobalKey();
+  final GlobalKey _localTopBarTourKey = GlobalKey();
+  final GlobalKey _localTripSummaryTourKey = GlobalKey();
+  final GlobalKey _localSettingsTourKey = GlobalKey();
+
+  GlobalKey get _speedTourKey => widget.speedTourKey ?? _localSpeedTourKey;
+  GlobalKey get _rideModeTourKey =>
+      widget.rideModeTourKey ?? _localRideModeTourKey;
+  GlobalKey get _actionBarTourKey =>
+      widget.actionBarTourKey ?? _localActionBarTourKey;
+  GlobalKey get _telemetryGridTourKey =>
+      widget.telemetryGridTourKey ?? _localTelemetryGridTourKey;
+  GlobalKey get _topBarTourKey => widget.topBarTourKey ?? _localTopBarTourKey;
+  GlobalKey get _tripSummaryTourKey =>
+      widget.historyButtonTourKey ?? _localTripSummaryTourKey;
+  GlobalKey get _settingsTourKey =>
+      widget.settingsButtonTourKey ?? _localSettingsTourKey;
+
+  bool _hasPromptedNotificationOnLaunch = false;
+  bool _isNotificationSheetOpen = false;
 
   @override
   void initState() {
@@ -49,11 +80,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // Keep screen awake during active trips
     WakelockPlus.enable();
     // Start interactive spotlight tour on first visit after onboarding
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(dashboardTourProvider.notifier).startTourIfPending();
       if (mounted) {
-        ref.read(dashboardTourProvider.notifier).startTourIfPending();
+        _maybePromptNotificationOnLaunch();
       }
     });
+  }
+
+  Future<void> _maybePromptNotificationOnLaunch() async {
+    if (_hasPromptedNotificationOnLaunch || _isNotificationSheetOpen) return;
+    final tourState = ref.read(dashboardTourProvider);
+    if (!tourState.hasLoaded || tourState.isActive) return;
+
+    _hasPromptedNotificationOnLaunch = true;
+    await _promptNotificationIfDenied();
+  }
+
+  Future<void> _promptNotificationIfDenied() async {
+    if (_isNotificationSheetOpen || !mounted) return;
+    bool notificationGranted = true;
+    try {
+      final report = await PermissionService.instance.checkCurrentStatus();
+      notificationGranted = report.notification;
+    } catch (_) {
+      return;
+    }
+    if (notificationGranted || !mounted) return;
+
+    _isNotificationSheetOpen = true;
+    try {
+      final theme = ref.read(hudThemeProvider);
+      await NotificationPermissionSheet.show(
+        context,
+        theme: theme,
+        onAllow: () async {
+          final granted = await ref
+              .read(permissionStatusProvider.notifier)
+              .requestNotification();
+          return granted;
+        },
+      );
+    } finally {
+      _isNotificationSheetOpen = false;
+    }
   }
 
   @override
@@ -101,101 +172,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     SpeedSkinSelectionSheet.show(context);
   }
 
-  void _confirmResetTrip() {
-    final telemetry = ref.read(telemetryProvider);
-    final isRecording = telemetry.isRecordingTrip;
-    final theme = ref.read(hudThemeProvider);
-
-    HapticFeedback.selectionClick();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.isDarkMode
-            ? const Color(0xFF161616)
-            : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: theme.cardBorderColor),
-        ),
-        title: Row(
-          children: [
-            Icon(
-              isRecording ? Icons.warning_amber_rounded : Icons.refresh_rounded,
-              color: isRecording ? AppColors.criticalRed : theme.speedNormal,
-              size: 24,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              isRecording ? 'Discard Trip?' : 'Reset Trip Meters?',
-              style: TextStyle(
-                color: theme.textColor,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          isRecording
-              ? 'This will cancel the active recording and reset all trip counters to 0. The current trip will not be saved.'
-              : 'Reset active trip distance, moving time, and average speed to 0.0? Your overall lifetime odometer will be preserved.',
-          style: TextStyle(
-            color: theme.subtitleColor,
-            fontSize: 14,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              isRecording ? 'Keep Riding' : 'Cancel',
-              style: TextStyle(color: theme.subtitleColor),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isRecording
-                  ? AppColors.criticalRed
-                  : theme.speedNormal,
-              foregroundColor: isRecording ? Colors.white : Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              HapticFeedback.heavyImpact();
-              ref.read(telemetryProvider.notifier).resetTrip();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: const Color(0xFF1E1E1E),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: Color(0xFF333333)),
-                  ),
-                  duration: const Duration(seconds: 2),
-                  content: Text(
-                    isRecording ? 'Trip discarded' : 'Trip meters reset to 0.0',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              );
-            },
-            child: Text(
-              isRecording ? 'Discard & Reset' : 'Reset Trip',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _handleToggleRecording() async {
     final telemetry = ref.read(telemetryProvider);
     final notifier = ref.read(telemetryProvider.notifier);
@@ -206,6 +182,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _showTripFinishedSheet(trip);
       }
     } else {
+      await _promptNotificationIfDenied();
+      if (!mounted) return;
       await notifier.startTripRecording();
     }
   }
@@ -455,16 +433,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           icon: Icons.tune_rounded,
         ),
         TourSpotlightStep(
-          targetKey: widget.tripsNavTourKey ?? _tripSummaryTourKey,
+          targetKey: _tripSummaryTourKey,
           title: 'Trip Summary & Backup',
           description:
               'View total distance, charts, route maps, filter by date or vehicle, and export or import CSV backups.',
           icon: Icons.route_rounded,
         ),
+        TourSpotlightStep(
+          targetKey: _settingsTourKey,
+          title: 'Settings',
+          description:
+              'Customize themes, units, speed alerts, calibration, floating HUD, and permissions.',
+          icon: Icons.settings_rounded,
+        ),
       ];
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<DashboardTourState>(dashboardTourProvider, (prev, next) {
+      if (next.hasLoaded && !next.isActive) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _maybePromptNotificationOnLaunch();
+        });
+      }
+    });
+
     final telemetry = ref.watch(telemetryProvider);
     final theme = ref.watch(hudThemeProvider);
     final tourState = ref.watch(dashboardTourProvider);
@@ -493,7 +486,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       onTogglePause: () => ref
                           .read(telemetryProvider.notifier)
                           .togglePauseTripRecording(),
-                      onResetTrip: _confirmResetTrip,
                       theme: theme,
                     ),
                   );
@@ -531,6 +523,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               _toggleOrientation(isLandscape),
                           onSelectSkin: _openSkinSelection,
                           historyButtonKey: _tripSummaryTourKey,
+                          settingsButtonKey: _settingsTourKey,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -575,7 +568,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
             ),
           ),
-          if (tourState.isActive)
+          if (!widget.embeddedInShell && tourState.isActive)
             Positioned.fill(
               child: DashboardTourOverlay(
                 steps: _tourSteps,
@@ -583,6 +576,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 theme: theme,
                 onNext: () =>
                     ref.read(dashboardTourProvider.notifier).nextStep(),
+                onPrevious: () =>
+                    ref.read(dashboardTourProvider.notifier).previousStep(),
                 onSkip: () =>
                     ref.read(dashboardTourProvider.notifier).skipTour(),
               ),
