@@ -16,4 +16,12 @@ class AppConstants {
 
   // Interaction Safeguards
   static const int resetHoldDurationMs = 1500;
+
+  // Web Portal Companion Sync Gateway
+  static const String defaultSyncGatewayUrl = String.fromEnvironment(
+    'SYNC_GATEWAY_URL',
+    defaultValue: 'http://10.0.2.2:8080',
+  );
+  static const int maxLinkedCompanions = 4;
+  static const Duration wsPingInterval = Duration(seconds: 45);
 }

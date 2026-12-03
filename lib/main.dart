@@ -12,6 +12,8 @@ import 'providers/theme_provider.dart';
 import 'routing/app_router.dart';
 import 'services/foreground_service.dart';
 import 'services/native_hud_service.dart';
+import 'services/sync/identity_key_store.dart';
+import 'services/sync/sync_orchestrator.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +30,9 @@ void main() async {
 
   // Initialize background foreground task manager
   await ForegroundServiceManager.instance.init();
+
+  // Initialize hardware identity & E2EE Web Portal sync orchestrator
+  unawaited(SyncOrchestrator.instance.init());
 
   runApp(
     const ProviderScope(
@@ -62,8 +67,21 @@ class _OdoHudAppState extends ConsumerState<OdoHudApp>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(_maybeShowFloatingOverlay());
+      // Keep WebSocket alive in background only during active trips; disconnect when idle to save battery
+      final isRecording = ref.read(telemetryProvider).isRecordingTrip;
+      if (!isRecording) {
+        unawaited(SyncOrchestrator.instance.disconnect());
+      }
     } else if (state == AppLifecycleState.resumed) {
       unawaited(NativeHudService.instance.hideOverlay());
+      unawaited(_reconnectSyncIfLinked());
+    }
+  }
+
+  Future<void> _reconnectSyncIfLinked() async {
+    final companions = await IdentityKeyStore.instance.loadCompanions();
+    if (companions.isNotEmpty) {
+      await SyncOrchestrator.instance.connect();
     }
   }
 

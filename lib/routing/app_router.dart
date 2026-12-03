@@ -11,7 +11,10 @@ import '../ui/screens/onboarding_screen.dart';
 import '../ui/screens/permissions_screen.dart';
 import '../ui/screens/settings/about_settings_screen.dart';
 import '../ui/screens/settings/display_settings_screen.dart';
+import '../ui/screens/settings/linked_devices_screen.dart';
 import '../ui/screens/settings/privacy_policy_screen.dart';
+import '../ui/screens/settings/qr_pairing_scanner_screen.dart';
+import '../ui/screens/settings/terms_and_conditions_screen.dart';
 import '../ui/screens/settings/units_settings_screen.dart';
 import '../ui/screens/settings_screen.dart';
 import '../ui/screens/splash_screen.dart';
@@ -68,6 +71,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'privacy-policy',
             builder: (context, state) => const PrivacyPolicyScreen(),
+          ),
+          GoRoute(
+            path: 'terms-and-conditions',
+            builder: (context, state) => const TermsAndConditionsScreen(),
+          ),
+          GoRoute(
+            path: 'linked-devices',
+            builder: (context, state) => const LinkedDevicesScreen(),
+            routes: [
+              GoRoute(
+                path: 'scan',
+                builder: (context, state) => const QrPairingScannerScreen(),
+              ),
+            ],
           ),
         ],
       ),

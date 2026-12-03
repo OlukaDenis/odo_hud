@@ -74,6 +74,9 @@ class TripEvent {
 class TripRecord {
   Id id = Isar.autoIncrement;
 
+  @Index()
+  String? syncUuid;
+
   late DateTime startTime;
   DateTime? endTime;
 
